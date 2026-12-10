@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Página de entrega verificada por pedido: a loja gera um link com assinatura HMAC (marca + CNPJ + rastreio oficial + chave Pix verificada) e o cliente confere a autenticidade antes de pagar. Verificador de link suspeito incluído. Tudo local, em pt-BR."
+    />
+    <meta name="theme-color" content="#14532D" />
+    <!--
+      CSP via <meta>: o GitHub Pages não permite cabeçalhos customizados.
+      O app é 100% local: não carrega script, fonte ou imagem de terceiros.
+      Sem `style-src 'unsafe-inline'`: as larguras dinâmicas usam atributos
+      de estilo via classe Tailwind com valor arbitrário compilado, não
+      estilo inline em tempo de execução — por isso a CSP pode ser restrita.
+      NUNCA colocar `frame-ancestors` aqui (baseline A39): a diretiva só vale
+      por header HTTP e o navegador emite uma mensagem no console quando ela
+      vem por <meta> — o console tem que ficar totalmente silencioso. A
+      proteção contra framing é o frame-buster em src/main.tsx.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <title>Entrega Verificada — confira o pedido antes de pagar</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <p style="font-family: sans-serif; padding: 2rem; text-align: center">
+        O Entrega Verificada precisa de JavaScript para funcionar — todos os seus dados ficam no
+        seu aparelho.
+      </p>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

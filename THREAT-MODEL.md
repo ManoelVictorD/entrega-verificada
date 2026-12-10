@@ -1,0 +1,231 @@
+# Modelo de ameaça — Entrega Verificada
+
+> SaaS de demonstração 100% local (React + Vite, sem back-end), com deploy
+> no GitHub Pages. A baseline aplicada é a seção 1 (todos os projetos) +
+> seção 3 (sites estáticos/PWA) do documento `seguranca-baseline-projetos.md`
+> (v2.6). Itens da seção 2 (back-end/dados de usuários) não se aplicam nesta
+> v1 — não há back-end nem dado de usuário fora do aparelho — ver §6. Quando
+> o back-end entrar (roadmap), a seção 2 passa a valer integralmente e este
+> documento é atualizado na mesma passada.
+
+## 1. O que o app é — e o que ele não é
+
+- **É:** a página de entrega verificada por pedido. A loja gera um link com
+  assinatura HMAC (marca + CNPJ + rastreio oficial + chave Pix verificada) e
+  compartilha no WhatsApp; o cliente confere o selo de autenticidade antes de
+  pagar. Inclui um verificador de link suspeito (heurística local, sem abrir
+  o link) para quando a mensagem não é da loja.
+- **Não é:** gateway de pagamento, nem rastreio oficial, nem prova judicial.
+  Não processa pagamento, não consulta a API dos Correios (a linha do tempo é
+  determinística, gerada do código do pedido) e não garante que a loja é
+  idônea — garante que o link foi gerado por quem tem a chave da loja.
+- **Dado sensível que o app toca:** a chave Pix da loja e o nome do cliente.
+  A chave Pix é mascarada na página pública; o nome do cliente aparece só na
+  página do pedido dele. Nada sai do aparelho.
+
+## 2. Como o golpe funciona — e como a verificação o derrota
+
+O golpe (ESET, 07/12/2026): o golpista clona o site dos Correios, manda uma
+mensagem (“sua encomenda está retida, pague R$ 67,69 de taxa por Pix”) e o
+cliente paga para a conta do golpista. O cliente não tem prova de origem —
+o link falso e o link verdadeiro chegam do mesmo jeito.
+
+A defesa, passo a passo:
+
+| Passo do golpe | Como a verificação derrota |
+| --- | --- |
+| Link falso imita o site dos Correios | O link verdadeiro é o da própria página (mesma origem) + selo HMAC. O golpista pode copiar a aparência, mas não gera assinatura válida sem a chave da loja. |
+| Valor ou chave Pix alterados no link | A assinatura cobre valor, chave Pix, rastreio, CNPJ e produto. Dado alterado → selo inválido → a página esconde a chave Pix e mostra o alerta. |
+| Pressa (“pague agora ou perde a entrega”) | A página diz os 3 pontos para conferir antes de pagar (selo, valor, chave) e o verificador explica cada sinal de pressão em linguagem simples. |
+| Link suspeito sem pedido (só a mensagem) | O verificador de link analisa sem abrir: typosquatting, encurtador, TLD de golpe, http, IP, “@”, punycode, palavras de pressão e o valor R$ 67,69. |
+
+## 3. Ativos (o que precisa ser protegido)
+
+| Ativo | Onde vive | Impacto se comprometido |
+| ----- | --------- | ----------------------- |
+| Chave HMAC da loja (32 bytes) | localStorage do navegador da loja | Quem tem a chave forja selos válidos para qualquer pedido falso — a defesa inteira cai. Por isso a rotação existe no painel e o vazamento é incidente (§9). |
+| Pedidos (cliente, produto, valor, rastreio, chave Pix) | localStorage, só no aparelho | Exposição do dado comercial da loja a quem tiver acesso físico ao aparelho (fora do alcance do app — ver §8). |
+| Código e pipeline (CI/Pages) | GitHub | Código adulterado no build ou no deploy atinge todos os usuários do Pages. |
+| Confiança no selo | Telas, README, link | Selo que valida dado adulterado destrói a confiança — e o programa proíbe afirmar sem verificar. |
+
+## 4. Atores de ameaça
+
+| Ator | Motivação | Capacidade |
+| ---- | --------- | ---------- |
+| Golpista do golpe clonado | Receber o Pix da “taxa” | Alta em engenharia social; baixa em criptografia (não tem a chave HMAC) |
+| Atacante de supply-chain | Comprometer dependência ou Action e adulterar o build no Pages | Alta — é o vetor principal de um PWA estático (ver §5.4) |
+| Cliente descuidado / loja descuidada | Pagar sem conferir; gerar link com dado errado | Baixa — o app valida, mascara e avisa |
+| Site malicioso que emoldura o app (clickjacking) | Fazer o usuário interagir com o app sem perceber | Média — compensado pelo frame-buster (§5.5) |
+| Quem tem acesso físico ao aparelho | Ler o localStorage (chave HMAC + pedidos) | Fora do modelo: o app não promete proteger dado de quem tem o aparelho desbloqueado (§8) |
+
+## 5. Vetores e controles
+
+### 5.1 Adulteração do pedido (valor, chave Pix, rastreio)
+
+- **Vetor:** golpista altera o valor para R$ 67,69, troca a chave Pix pela dele ou inventa um rastreio — e compartilha o link alterado.
+- **Controles:**
+  - HMAC-SHA256 sobre a mensagem canônica com 9 campos (`src/lib/orders.ts`:
+    `signedMessage` + `signOrder`); a assinatura cobre id, loja, CNPJ, chave
+    Pix, cliente, produto, valor e rastreio.
+  - Verificação com comparação em tempo constante (`timingSafeEqualHex`) e
+    formato exigido (`^[0-9a-f]{32}$`); assinatura ausente, curta ou
+    malformada é falsa (fail-closed).
+  - Página pública esconde a chave Pix quando o selo não valida.
+  - SHA-256/HMAC implementados em TypeScript puro a partir do FIPS 180-4 /
+    RFC 2104, testados contra os vetores oficiais e contra o `node:crypto`.
+- **Verificação:** `src/lib/__tests__/orders.test.ts` (7 adulterações, chave
+  errada, assinatura malformada), `src/lib/__tests__/sha256.test.ts` (FIPS
+  180-4 + RFC 4231 + oráculo), `docs/TESTE-ADVERSARIO.md`.
+
+### 5.2 Link suspeito (typosquatting, encurtador, TLD de golpe)
+
+- **Vetor:** `correios-rastreio.site`, `correlos.com.br`, `bit.ly/...`,
+  `http://`, IP no lugar de nome, `@` escondendo o destino, punycode.
+- **Controles:** heurística local em `src/lib/linkcheck.ts` (10 sinais, placar
+  0–100, vereditos golpe ≥ 60 / suspeito ≥ 30 / seguro). O link nunca é
+  aberto e nada é enviado a servidor nenhum. Limite honesto registrado na
+  tela: heurística não é prova absoluta.
+- **Verificação:** `src/lib/__tests__/linkcheck.test.ts` (17 testes, incluindo
+  o golpe real com R$ 67,69 e o subdomínio `correios.com.br.evil.com`).
+
+### 5.3 Dado hostil digitado nos formulários (validação / corrupção)
+
+- **Vetor:** CNPJ inválido, chave Pix inválida, rastreio fora do formato,
+  valor zero/negativo, texto com HTML/JS no nome do pedido, entrada gigante.
+- **Controles:**
+  - Zod em toda entrada (`orderSchema` + `formSchema`): tipo, faixa, formato
+    e lista de valores permitidos; rejeição com mensagem em pt-BR, nunca exceção.
+  - CNPJ/CPF com dígitos verificadores (Módulo 11); chave Pix por tipo
+    (CPF/CNPJ/e-mail/telefone/EVP) com o telefone travado (celular começa com 9);
+    rastreio no formato S10; valor em centavos inteiros (sem float em reais).
+  - Limite de 2048 caracteres na entrada do verificador de link.
+  - Textos renderizados pelo React (escape automático): nenhum
+    `dangerouslySetInnerHTML`, `innerHTML` ou `eval(` em `src/`.
+  - Dado corrompido no localStorage é ignorado (schema inválido não quebra o painel).
+- **Verificação:** `src/lib/__tests__/validators.test.ts`,
+  `src/lib/__tests__/orders.test.ts`, `docs/TESTE-ADVERSARIO.md`.
+
+### 5.4 Supply-chain (dependência ou Action comprometida)
+
+- **Vetor:** pacote npm malicioso (MAL-*) ou Action de CI comprometida
+  adulterando o build publicado no Pages.
+- **Controles:** CI com Gitleaks (histórico completo) + `npm audit
+  --audit-level=high` + Trivy fs (CRITICAL/HIGH bloqueiam) + Semgrep (ERROR
+  bloqueia, SARIF enviado) + CodeQL `security-extended` + dependency review
+  em PRs + Actions fixadas por SHA + `actions.lock` verificado + zizmor +
+  Dependabot alerts + security updates. Nenhuma dependência por URL git ou
+  tarball crua (baseline A36). SBOM CycloneDX gerado no CI.
+- **Verificação:** runs do CI no main (todos verdes), `GET
+  /repos/ManoelVictorD/entrega-verificada/actions/runs?branch=main`.
+
+### 5.5 Framing / clickjacking (GitHub Pages não permite header)
+
+- **Vetor:** site malicioso emoldura a página de verificação num iframe e
+  faz o cliente clicar sem perceber.
+- **Controle:** frame-buster em `src/main.tsx` (sai do iframe quando possível)
+  + `frame-ancestors` NUNCA na meta CSP (baseline A39 — a diretiva só vale por
+  header e gera mensagem no console). CSP restritiva via meta, sem
+  `unsafe-inline`/`unsafe-eval`, sem dependência externa.
+- **Verificação:** `scripts/console-check.mjs` (leitura real do console, 0 mensagens).
+
+### 5.6 Chave HMAC vazada ou girada sem aviso
+
+- **Vetor:** a chave vive no navegador da loja (demo) — quem tem acesso ao
+  aparelho ou ao backup do navegador tem a chave.
+- **Controles:** rotação em 1 clique no painel (com confirmação e aviso de
+  que todos os links antigos deixam de validar); a chave nunca aparece na
+  tela, nunca vai para log, nunca é commitada; o README e o SECURITY.md
+  avisam que o vazamento é incidente e que em produção a chave vive no servidor.
+- **Verificação:** teste adversário (§9) + revisão do fluxo de rotação no
+  console-check (o selo antigo deixa de validar após a rotação — coberto
+  pelo teste de assinatura adulterada).
+
+## 6. Baseline aplicada — o que vale e o que não vale (com motivo)
+
+Categoria: **site estático / PWA sem dados de usuário fora do aparelho**
+(seção 1 + seção 3 da baseline v2.6). A v1 é uma demonstração local do SaaS:
+não há servidor, conta, banco nem pagamento real.
+
+| Item | Status | Motivo / evidência |
+| ---- | ------ | ------------------ |
+| A1 Gitleaks | PASSA | Job no CI, `fetch-depth: 0`, sem `continue-on-error` |
+| A2 npm audit + Trivy | PASSA | Jobs bloqueantes em HIGH/CRITICAL |
+| A3 Semgrep + CodeQL | PASSA | Semgrep ERROR bloqueia + SARIF; CodeQL `security-extended` |
+| A4 Dependabot | PASSA | Habilitado via API após o push (alerts + security updates) |
+| A5 Secret scanning + push protection | PASSA | Habilitado via API após o push |
+| A6 HTTPS | PASSA | Nenhuma requisição `http://` no código. O literal `http://` aparece só em fixtures de teste do verificador (o próprio objeto do teste: um link sem cadeado) e na documentação — nunca como URL acessada pelo app |
+| A7 Headers / CSP | PASSA (N/A parcial) | Pages não permite header: CSP via meta + SRI n/a (zero dependência externa) + frame-buster |
+| A8 Erro sem vazar informação | PASSA | Erros genéricos em pt-BR; sem stack trace na tela |
+| A9 Validação de entrada | PASSA | Zod em toda entrada; limite de tamanho |
+| A10 Resiliência | PASSA | Dado corrompido ignorado; entrada inválida rejeitada sem crash |
+| A11 Logs sem dado sensível | PASSA | Sem log de chave, Pix completa ou CNPJ em console |
+| A12 CI verde no main | PASSA | Verificado após o push |
+| A13 README + SECURITY.md | PASSA | Ambos na raiz, com canal de reporte |
+| A14 Dependências atualizadas | PASSA | Node ≥ 24.22.3 pinado; sem EOL |
+| A15 Branch protection | PASSA | Status checks exigidos, sem PR, `enforce_admins=false` |
+| A16 Dependency review | PASSA | Job no CI, falha em HIGH/CRITICAL em PRs |
+| A17 Actions por SHA | PASSA | Todas as Actions fixadas por SHA |
+| A18 Scorecard | PASSA | Workflow semanal + push |
+| A19 SARIF + CodeQL estendido | PASSA | Semgrep envia SARIF; CodeQL `security-extended` |
+| A20 Timeout / limite de payload | N/A | Sem servidor nem API própria |
+| A21 Teste adversário | PASSA | `docs/TESTE-ADVERSARIO.md` antes do deploy |
+| A22 Resiliência total | PASSA | Máquina de estados com transição de 1 passo; idempotência n/a (sem servidor) |
+| A23 Permissões mínimas do CI | PASSA | `permissions:` explícitas e mínimas por job |
+| A24 Container | N/A | Sem Docker |
+| A25 SBOM | PASSA | Job SBOM (CycloneDX) no CI |
+| A26 Plano de incidente | PASSA | `docs/INCIDENT-RESPONSE.md` |
+| A27 Domínio | N/A | Sem domínio próprio (GitHub Pages) |
+| A28 Monitoramento | PASSA | Workflow de uptime horário |
+| A29 PWA | PASSA | Service worker só cacheia shell/assets públicos; nada de dado de usuário em cache |
+| A30 Mapa OWASP | PASSA | Achados mapeados: A10:2025 (fail-closed), A05, A02, A03 |
+| A31 Security Advisor | N/A | Sem Supabase |
+| A32 Runtime | PASSA | Node 24.22.3 pinado (`engines` + CI) |
+| A33 Descompactação segura | N/A | Sem extração de arquivo |
+| A34 Texto não confiável / lockfile | PASSA | Sem `pull_request_target`; `actions.lock` + verify; zizmor; `persist-credentials: false` |
+| A35 Bot / segredos de CI | PASSA | Nenhum segredo de release; push via API com token do conector |
+| A36 Pacotes maliciosos | PASSA | Lockfile sem versões comprometidas; sem URL git/tarball; `npm ci` no CI |
+| A37 RLS | N/A | Sem Supabase |
+| A38 Ferramenta de acesso remoto | N/A | Sem ferramenta instalada no escopo do repo |
+| A39 Console silencioso | PASSA | Verificado por leitura real do console (0 mensagens) |
+| A40 Contas do operador | N/A (operador) | Passkey/WebAuthn nas contas do Manoel — fora do código do repo |
+| B1–B32 (back-end/dados) | N/A | Sem back-end, sem banco, sem conta, sem pagamento real — ver §1. O roadmap (back-end Supabase) aplica a seção 2 integralmente. |
+
+## 7. OWASP Top 10:2025 — mapa dos achados
+
+| Categoria | Achado / controle neste projeto |
+| --------- | ------------------------------- |
+| A01 Broken Access Control | N/A (sem login). A chave HMAC é o controle de autoria do link — só quem tem a chave gera selo válido. |
+| A02 Security Misconfiguration | CSP restritiva via meta; sem `unsafe-inline`; Actions por SHA; `actions.lock`. |
+| A03 Supply Chain Failures | npm audit + Trivy + Semgrep + CodeQL + dependency review + SBOM + lockfile. |
+| A04 Cryptographic Failures | HMAC-SHA256 com chave de 32 bytes aleatórios; comparação em tempo constante; sem criptografia inventada (FIPS 180-4 / RFC 2104). |
+| A05 Injection | Zod em toda entrada; React escapa a saída; sem SQL, sem `eval`, sem `innerHTML`. |
+| A06 Insecure Design | Selo cobre todos os campos do pedido; fail-closed em toda verificação. |
+| A07 Authentication Failures | N/A (sem login). A rotação da chave HMAC é o controle de credencial da loja. |
+| A08 Software/Data Integrity | SBOM + lockfile + SHA pins; pedido corrompido no localStorage é ignorado. |
+| A09 Logging Failures | Sem log de segredo ou dado pessoal; monitoramento de uptime horário. |
+| A10 Mishandling of Exceptional Conditions | **Nunca falha aberto:** assinatura ausente/malformada é falsa; pedido ausente não mostra dado; erro de validação rejeita sem crash. |
+
+## 8. Fora do modelo (declarado com honestidade)
+
+- Quem tem o aparelho da loja desbloqueado lê o localStorage (chave HMAC +
+  pedidos). O app não promete proteger dado de quem tem o aparelho — em
+  produção, a chave vive no servidor.
+- O verificador de link é heurístico: não abre o link nem consulta reputação.
+  Um domínio novo e limpo pode ser golpe — o veredito “seguro” nunca diz
+  “100% seguro”.
+- A linha do tempo do rastreio é determinística (demo). Não é o status real
+  dos Correios — o link oficial está na página para conferir.
+- A loja fictícia dos pedidos demo (“Papelaria Horizonte”) não existe; os
+  dados são sintéticos.
+
+## 9. Resposta a incidente
+
+Ver `docs/INCIDENT-RESPONSE.md`: chave HMAC vazada (girar + gerar links de
+novo + avisar clientes), dependência comprometida (pin na versão anterior +
+corrigir + CI), build adulterado (reverter deploy + auditar Actions).
+
+## 10. Verificação
+
+- Testes: `npm test` — 66 testes, 0 falhas (na v1.0.0).
+- Console: `npm run console-check` — 0 mensagens (leitura real do Chromium headless).
+- CI: todos os jobs verdes no main; auditoria de baseline nesta tabela, item por item, antes do push.

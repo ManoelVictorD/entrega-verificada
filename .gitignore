@@ -1,0 +1,16 @@
+# Dependências e build (gerados — nunca commitados)
+node_modules/
+dist/
+coverage/
+
+# Ambiente local (o app não usa segredo nenhum; se um dia usar, fica aqui)
+.env
+.env.*
+!.env.example
+
+# Sistema e editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/*
+!.vscode/extensions.json

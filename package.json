@@ -1,0 +1,56 @@
+{
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.1",
+    "react": "19.2.1",
+    "react-dom": "19.2.1",
+    "zod": "^4.6.7"
+  },
+  "description": "Página de entrega verificada por pedido: a loja gera um link com assinatura HMAC (marca + CNPJ + rastreio oficial + chave Pix verificada) e o cliente confere a autenticidade antes de pagar. Verificador de link suspeito incluído. Tudo local, em pt-BR.",
+  "devDependencies": {
+    "@eslint/js": "9.39.2",
+    "@tailwindcss/vite": "4.1.17",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "16.3.0",
+    "@testing-library/user-event": "14.6.1",
+    "@types/node": "^24.19.4",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "5.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "9.39.1",
+    "eslint-plugin-react-hooks": "7.0.1",
+    "fast-check": "^4.11.0",
+    "globals": "16.5.0",
+    "jsdom": "27.4.0",
+    "playwright-core": "^1.65.2",
+    "tailwindcss": "4.1.17",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.48.1",
+    "vite": "^6.4.4",
+    "vite-plugin-pwa": "1.2.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=24.22.3"
+  },
+  "name": "entrega-verificada",
+  "overrides": {
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.8",
+    "tinypool": "2.2.0"
+  },
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "console-check": "node scripts/console-check.mjs",
+    "dev": "vite",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

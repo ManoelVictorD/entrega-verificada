@@ -1,0 +1,82 @@
+@import 'tailwindcss';
+
+@theme {
+  /* Identidade própria do Entrega Verificada: o selo de autenticidade.
+     Verde-selo profundo, papel creme de envelope, tinta quente e dourado
+     de carimbo — a estética de um selo de cera e de um comprovante
+     autenticado. NUNCA o navy/teal/âmbar da Armadaine
+     (#0A1628/#00D4B8/#FFB020), NUNCA a paleta de outro projeto do programa.
+     Primária verde-selo #14532D · fundo #F7F3EA · texto #23201A ·
+     dourado de selo #A16207 · alerta #B91C1C. */
+  --color-paper: #f7f3ea;
+  --color-card: #fffdf8;
+  --color-ink: #23201a;
+  --color-ink-soft: #57503f;
+  --color-ink-faint: #8a8171;
+  --color-seal-950: #0c2e18;
+  --color-seal-900: #14532d;
+  --color-seal-800: #166534;
+  --color-seal-700: #15803d;
+  --color-seal-600: #16a34a;
+  --color-seal-100: #dcfce7;
+  --color-seal-50: #f0fdf4;
+  --color-gold-700: #a16207;
+  --color-gold-600: #ca8a04;
+  --color-gold-100: #fef9c3;
+  --color-alert-700: #b91c1c;
+  --color-alert-100: #fee2e2;
+  --color-alert-50: #fef2f2;
+  --color-amber-warn-700: #92400e;
+  --color-amber-warn-100: #fef3c7;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, sans-serif;
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Textura sutil de papel (só pontos, sem imagem externa). */
+.paper-texture {
+  background-image: radial-gradient(rgba(20, 83, 45, 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Linha dupla de comprovante — separa as seções como num documento autenticado. */
+.rule-double {
+  border-top: 1px solid var(--color-seal-900);
+  position: relative;
+}
+.rule-double::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--color-seal-900);
+}
+
+/* Selo girando devagar (respeita prefers-reduced-motion). */
+@media (prefers-reduced-motion: no-preference) {
+  .seal-spin {
+    animation: seal-spin 24s linear infinite;
+  }
+}
+@keyframes seal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Carimbo de VERIFICADO. */
+.stamp {
+  border: 3px double currentColor;
+  border-radius: 0.5rem;
+  transform: rotate(-4deg);
+}
