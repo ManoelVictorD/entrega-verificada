@@ -169,7 +169,7 @@ não há servidor, conta, banco nem pagamento real.
 | A11 Logs sem dado sensível | PASSA | Sem log de chave, Pix completa ou CNPJ em console |
 | A12 CI verde no main | PASSA | Verificado após o push |
 | A13 README + SECURITY.md | PASSA | Ambos na raiz, com canal de reporte |
-| A14 Dependências atualizadas | PASSA | Node ≥ 24.22.3 pinado; sem EOL |
+| A14 Dependências atualizadas | PASSA | Node ≥ 24.24.0 pinado; sem EOL |
 | A15 Branch protection | PASSA | Status checks exigidos, sem PR, `enforce_admins=false` |
 | A16 Dependency review | PASSA | Job no CI, falha em HIGH/CRITICAL em PRs |
 | A17 Actions por SHA | PASSA | Todas as Actions fixadas por SHA |
@@ -187,7 +187,7 @@ não há servidor, conta, banco nem pagamento real.
 | A29 PWA | PASSA | Service worker só cacheia shell/assets públicos; nada de dado de usuário em cache |
 | A30 Mapa OWASP | PASSA | Achados mapeados: A10:2025 (fail-closed), A05, A02, A03 |
 | A31 Security Advisor | N/A | Sem Supabase |
-| A32 Runtime | PASSA | Node 24.22.3 pinado (`engines` + CI) |
+| A32 Runtime | PASSA | Node 24.24.0 pinado (`engines` + CI) |
 | A33 Descompactação segura | N/A | Sem extração de arquivo |
 | A34 Texto não confiável / lockfile | PASSA | Sem `pull_request_target`; `actions.lock` + verify; zizmor; `persist-credentials: false` |
 | A35 Bot / segredos de CI | PASSA | Nenhum segredo de release; push via API com token do conector |
@@ -237,3 +237,9 @@ corrigir + CI), build adulterado (reverter deploy + auditar Actions).
 - Testes: `npm test` — 67 testes, 0 falhas (na v1.1.0).
 - Console: `npm run console-check` — 0 mensagens (leitura real do Chromium headless).
 - CI: todos os jobs verdes no main; auditoria de baseline nesta tabela, item por item, antes do push.
+
+## 11. Histórico de auditoria
+
+| Data | O quê | Resultado |
+| ---- | ----- | --------- |
+| 2026-12-10 | Baseline v2.7 (A32): Node 24.22.3 → 24.24.0 (release de segurança de 09/dez/2026, 17 CVEs) — `engines`, CI (`setup-node`), pages.yml e README | CI re-verificado verde no novo HEAD |

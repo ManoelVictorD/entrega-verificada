@@ -58,7 +58,7 @@ npm run build    # typecheck + build de produção (gera o PWA em dist/)
 npm run console-check  # leitura real do console no Chromium headless (A39)
 ```
 
-Requisitos: Node ≥ 24.22.3 (release de segurança de 01/dez/2026 — baseline A32).
+Requisitos: Node ≥ 24.24.0 (release de segurança de 09/dez/2026 — baseline A32).
 
 ## Stack
 
