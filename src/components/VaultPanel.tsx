@@ -106,6 +106,25 @@ export default function VaultPanel({ onChange }: { onChange: () => void }) {
         </div>
       ) : (
         <form onSubmit={submit} className="mt-3 space-y-2">
+          {/*
+            Campo de usuário OCULTO: o Chrome exige um campo de usuário no
+            mesmo formulário que o campo de senha — sem ele, emite o aviso
+            "[DOM] Password forms should have (optionally hidden) username
+            fields" no console e quebra o A39 (console silencioso). O campo
+            é oculto pelo atributo `hidden` (sem `style` inline, que a CSP
+            bloquearia) e não entra na navegação por teclado. O valor é a
+            identificação da loja — não é dado pessoal nem segredo.
+          */}
+          <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value="loja"
+            readOnly
+            hidden
+            aria-hidden="true"
+            tabIndex={-1}
+          />
           <label className="block max-w-sm">
             <span className="block text-sm font-semibold">
               {!exists ? 'Crie a senha da loja' : rotating ? 'Nova senha da loja' : 'Senha da loja'}
