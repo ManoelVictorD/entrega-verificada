@@ -1,7 +1,7 @@
 // tracking.ts — código de rastreio dos Correios (padrão S10 da UPU).
 // Formato: 2 letras (serviço) + 9 dígitos (série) + 2 letras (país, BR).
 // Ex.: AA123456789BR. O código sozinho NÃO prova nada — a prova é a
-// assinatura HMAC do pedido (ver orders.ts); o código aqui só é validado
+// assinatura ECDSA do pedido (ver orders.ts); o código aqui só é validado
 // no formato, para a loja não gerar link com erro de digitação.
 
 /** Normaliza (maiúsculas, sem espaços) e valida o formato S10. */

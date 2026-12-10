@@ -26,12 +26,14 @@ completo está em [`THREAT-MODEL.md`](THREAT-MODEL.md).
 ## Boas práticas para quem usa o app
 
 - Os dados ficam no navegador do aparelho (localStorage): dados da loja,
-  chave HMAC e pedidos. Limpar os dados do navegador apaga tudo — antes de
-  trocar de aparelho, gere os links de novo no aparelho novo.
-- **A chave HMAC é o segredo que assina os selos.** Nesta demo ela vive no
-  navegador da loja. Não a copie para lugar nenhum, não a cole em mensagem
-  nem em issue. Se ela vazar, gire a chave no painel (todos os links antigos
-  deixam de validar) e gere os links de novo.
+  cofre da chave (só o texto cifrado) e pedidos. Limpar os dados do navegador
+  apaga tudo — antes de trocar de aparelho, gere os links de novo no aparelho novo.
+- **A chave privada é o segredo que assina os selos.** Nesta demo ela vive no
+  cofre do navegador da loja, cifrada com a senha (PBKDF2 + AES-GCM). Não
+  copie a senha para lugar nenhum, não a cole em mensagem nem em issue. Se
+  ela vazar, gire a chave no painel (todos os links antigos deixam de
+  validar) e gere os links de novo. O texto cifrado do cofre sozinho não é
+  vazamento — sem a senha, a chave não sai dele.
 - Nunca pague uma “taxa de entrega” que chegou por mensagem: os Correios não
   cobram taxa de entrega por Pix em link de mensagem. Confira o selo na
   página de entrega verificada antes de pagar qualquer coisa.

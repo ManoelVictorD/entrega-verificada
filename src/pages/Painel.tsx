@@ -1,32 +1,31 @@
-// Painel.tsx — painel da loja: pedidos, status, links e a chave HMAC.
+// Painel.tsx — painel da loja: pedidos, status, links e o cofre da chave.
 import { useState } from 'react';
-import { getStoreSecret, rotateStoreSecret, seedDemoOrders } from '../lib/store';
+import { seedDemoOrders } from '../lib/store';
 import {
-  canTransition, formatBrl, formatDatePt, nextStatus, signOrder, whatsappMessage,
-  STATUS_LABELS, type Order,
+  canTransition, formatBrl, formatDatePt, nextStatus, whatsappMessage,
+  STATUS_LABELS, type StoredOrder,
 } from '../lib/orders';
 import { formatCnpj } from '../lib/cnpj';
 import { maskPixKey } from '../lib/pix';
 import { Card, SectionTitle, ghostBtn, primaryBtn } from '../components/ui';
+import VaultPanel from '../components/VaultPanel';
 import { routeHref } from '../App';
 import type { StoreProfile } from '../lib/store';
 
-function verifyUrl(order: Order): string {
-  const sig = signOrder(getStoreSecret(), order);
+function verifyUrl(order: StoredOrder): string {
   const base = `${window.location.origin}${window.location.pathname}`;
-  return `${base}#/verificar?pid=${encodeURIComponent(order.id)}&sig=${sig}`;
+  return `${base}#/verificar?pid=${encodeURIComponent(order.id)}&sig=${encodeURIComponent(order.sig)}&pub=${encodeURIComponent(order.pub)}`;
 }
 
 export default function Painel({
   orders, onChange, profile,
 }: {
-  orders: Order[];
-  onChange: (next: Order[]) => void;
+  orders: StoredOrder[];
+  onChange: (next: StoredOrder[]) => void;
   profile: StoreProfile | null;
 }) {
   const [copied, setCopied] = useState('');
-  const [rotated, setRotated] = useState(false);
-  const [confirmRotate, setConfirmRotate] = useState(false);
+  const [, forceVaultRefresh] = useState(0);
 
   const delivered = orders.filter((o) => o.status === 'entregue').length;
   const inTransit = orders.filter((o) => o.status !== 'entregue').length;
@@ -42,13 +41,13 @@ export default function Painel({
     }
   }
 
-  function advance(order: Order) {
+  function advance(order: StoredOrder) {
     const next = nextStatus(order.status);
     if (!next) return;
     onChange(orders.map((o) => (o.id === order.id ? { ...o, status: next } : o)));
   }
 
-  function remove(order: Order) {
+  function remove(order: StoredOrder) {
     onChange(orders.filter((o) => o.id !== order.id));
   }
 
@@ -57,13 +56,6 @@ export default function Painel({
     const merged = [...orders];
     for (const d of demo) if (!merged.some((o) => o.id === d.id)) merged.push(d);
     onChange(merged);
-  }
-
-  function doRotate() {
-    rotateStoreSecret();
-    setRotated(true);
-    setConfirmRotate(false);
-    window.setTimeout(() => setRotated(false), 6000);
   }
 
   return (
@@ -116,34 +108,10 @@ export default function Painel({
             e ele fica guardado neste navegador.
           </p>
         )}
-        <div className="mt-4 border-t border-seal-900/10 pt-3 text-xs leading-relaxed text-ink-soft">
-          <p>
-            <strong className="text-ink">Chave de assinatura (HMAC):</strong> gerada neste
-            navegador e guardada só aqui. É ela que assina cada link — quem não tem a chave não
-            consegue forjar um selo válido.
-          </p>
-          {rotated ? (
-            <p className="mt-2 font-semibold text-alert-700" role="status">
-              Chave girada: todos os links antigos deixaram de validar. Gere os links de novo
-              antes de compartilhar.
-            </p>
-          ) : null}
-          {confirmRotate ? (
-            <p className="mt-2">
-              Girar a chave invalida TODOS os links já compartilhados. Tem certeza?{' '}
-              <button type="button" className={primaryBtn} onClick={doRotate}>
-                Sim, girar a chave
-              </button>{' '}
-              <button type="button" className={ghostBtn} onClick={() => setConfirmRotate(false)}>
-                Cancelar
-              </button>
-            </p>
-          ) : (
-            <button type="button" className={`${ghostBtn} mt-2`} onClick={() => setConfirmRotate(true)}>
-              Girar a chave de assinatura
-            </button>
-          )}
-        </div>
+      </Card>
+
+      <Card>
+        <VaultPanel onChange={() => forceVaultRefresh((n) => n + 1)} />
       </Card>
 
       <div>
@@ -199,7 +167,7 @@ export default function Painel({
                     <div className="mt-4 flex flex-wrap gap-2">
                       <a
                         className={primaryBtn}
-                        href={routeHref({ name: 'verificar', pid: order.id, sig: signOrder(getStoreSecret(), order) })}
+                        href={routeHref({ name: 'verificar', pid: order.id, sig: order.sig, pub: order.pub })}
                       >
                         Ver página do cliente
                       </a>

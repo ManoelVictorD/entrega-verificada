@@ -6,7 +6,7 @@
 > `src/lib/__tests__/linkcheck.test.ts` e `src/lib/__tests__/validators.test.ts`
 > (rodam em `npm test`); os manuais estão nesta lista.
 
-Data da execução: 2026-12-10 (v1.0.0, antes do primeiro push).
+Data da execução: 2026-12-10 (v1.0.0, antes do primeiro push; §4 e §6 atualizados na v1.1.0, 2026-12-10, após o alerta CodeQL).
 
 ## 1. Forjar o selo (o vetor central)
 
@@ -54,16 +54,17 @@ Data da execução: 2026-12-10 (v1.0.0, antes do primeiro push).
 
 | # | Vetor | Resultado |
 | - | ----- | --------- |
-| 4.1 | SHA-256 contra os vetores FIPS 180-4 (vazio, “abc”, 56 bytes, 1.000.000 de “a”) | **Iguais** aos vetores oficiais |
-| 4.2 | HMAC contra RFC 4231 (casos 1 e 2) + oráculo `node:crypto` (chave longa, acentuação, chave vazia) | **Iguais** — byte a byte |
-| 4.3 | Chave > 64 bytes (ramo de hash da chave) | **Coberto** pelo oráculo com chave ASCII de 104 caracteres |
-| 4.4 | Comparação de assinatura por `===` (timing) | **Corrigido** — `timingSafeEqualHex` (tempo constante) |
+| 4.1 | Assinatura ECDSA: assinar no Node verifica no app e vice-versa (oráculo `node:crypto`) | **Iguais** — interoperáveis |
+| 4.2 | Assinatura de outra chave, mensagem alterada (1 caractere), assinatura malformada | **Falsas** — fail-closed |
+| 4.3 | Chave privada em texto claro no localStorage (alerta CodeQL `clear-text-storage-of-sensitive-data`, v1.0.0) | **Corrigido na v1.1** — a privada vive SÓ como texto cifrado (AES-GCM); o teste `keyvault.test.ts` prova que o registro não contém PKCS#8 nem o parâmetro privado "d" |
+| 4.4 | Senha errada do cofre | **Não desbloqueia** — a privada continua só na memória cifrada |
+| 4.5 | Último caractere da assinatura em base64url trocado ('A' → 'B') | **Ainda válida** — o último caractere carrega só bits de preenchimento; o teste adversário adultera o caractere do meio (posição 20) — lição registrada para não gerar falso-positivo |
 
 ## 5. Navegador e console
 
 | # | Vetor | Resultado |
 | - | ----- | --------- |
-| 5.1 | Abrir o app e navegar pelas 4 abas + verificar selo válido + selo adulterado + verificador + criar pedido | **0 mensagens** no console (leitura real, `scripts/console-check.mjs`) |
+| 5.1 | Abrir o app e navegar pelas 4 abas + verificar selo válido + selo adulterado + verificador + criar cofre + criar pedido e verificar | **0 mensagens** no console (leitura real, `scripts/console-check.mjs`) |
 | 5.2 | `frame-ancestors` na meta CSP | **Ausente** — a diretiva só vale por header; a proteção é o frame-buster |
 | 5.3 | `style` inline (a CSP `style-src 'self'` bloquearia e geraria violação no console) | **Corrigido** — selo por classes Tailwind, barra de risco em SVG (atributo `width`) |
 
@@ -79,6 +80,14 @@ Data da execução: 2026-12-10 (v1.0.0, antes do primeiro push).
    é coberto pelo oráculo `node:crypto` com chave ASCII longa.
 4. `style` inline no selo e na barra de risco violaria a CSP e sujaria o
    console. **Corrigido** antes do primeiro build (ver §5.3).
+5. Alerta CodeQL `clear-text-storage-of-sensitive-data` (v1.0.0): a chave
+   HMAC vivia em texto claro no localStorage. **Corrigido na v1.1:** HMAC
+   → ECDSA P-256 + cofre com senha (PBKDF2 100k + AES-GCM); a privada nunca
+   fica em texto claro e a verificação usa só a chave pública do link.
+6. Adulterar o último caractere da assinatura em base64url não quebra o
+   selo — o caractere final carrega só bits de preenchimento. **Corrigido:**
+   o teste adversário e o console-check adulteram o caractere do meio
+   (posição 20), que muda o byte decodificado de verdade.
 
 ## 7. Vetores burlados sem correção
 

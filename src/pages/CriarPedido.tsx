@@ -1,14 +1,22 @@
 // CriarPedido.tsx — a loja cadastra o pedido e gera o link assinado.
+//
+// O pedido só é criado com o cofre desbloqueado: a assinatura ECDSA é feita
+// na hora com a chave privada da loja (memória da sessão) e guardada junto
+// com o pedido, mais a chave pública. Sem o cofre desbloqueado, não há
+// assinatura — e o botão explica isso em vez de gerar um link sem selo.
 import { useState } from 'react';
 import { z } from 'zod';
-import { getStoreSecret, saveStoreProfile, type StoreProfile } from '../lib/store';
+import { saveStoreProfile, type StoreProfile } from '../lib/store';
+import { getUnlockedPrivateKey, getUnlockedPublicKey, isVaultUnlocked, vaultExists } from '../lib/keyvault';
 import {
-  newOrderId, orderSchema, signOrder, whatsappMessage, type Order,
+  newOrderId, orderSchema, publicKeyParam, signOrder, whatsappMessage,
+  type Order, type StoredOrder,
 } from '../lib/orders';
 import { isValidCnpj } from '../lib/cnpj';
 import { isValidPixKey, pixKeyType, pixKeyTypeLabel } from '../lib/pix';
 import { normalizeTrackingCode } from '../lib/tracking';
 import { Card, Field, SectionTitle, ghostBtn, inputClass, primaryBtn } from '../components/ui';
+import VaultPanel from '../components/VaultPanel';
 import { routeHref } from '../App';
 
 const formSchema = z.object({
@@ -26,8 +34,8 @@ type FormErrors = Partial<Record<keyof z.infer<typeof formSchema>, string>>;
 export default function CriarPedido({
   orders, onChange, profile,
 }: {
-  orders: Order[];
-  onChange: (next: Order[]) => void;
+  orders: StoredOrder[];
+  onChange: (next: StoredOrder[]) => void;
   profile: StoreProfile | null;
 }) {
   const [storeName, setStoreName] = useState(profile?.name ?? '');
@@ -38,11 +46,20 @@ export default function CriarPedido({
   const [value, setValue] = useState('');
   const [trackingCode, setTrackingCode] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
-  const [created, setCreated] = useState<Order | null>(null);
+  const [formError, setFormError] = useState('');
+  const [created, setCreated] = useState<StoredOrder | null>(null);
   const [copied, setCopied] = useState('');
+  const [, forceVaultRefresh] = useState(0);
 
-  function submit(event: React.FormEvent) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault();
+    setFormError('');
+    const privateKey = getUnlockedPrivateKey();
+    const publicKey = getUnlockedPublicKey();
+    if (!privateKey || !publicKey) {
+      setFormError('Desbloqueie o cofre da loja antes de criar o pedido — sem a chave desbloqueada não dá para assinar o link.');
+      return;
+    }
     const parsed = formSchema.safeParse({
       storeName, storeCnpj, storePixKey, customerName, product, value, trackingCode,
     });
@@ -79,9 +96,11 @@ export default function CriarPedido({
       setErrors({ trackingCode: 'Não foi possível validar o pedido — confira os campos.' });
       return;
     }
+    const sig = await signOrder(privateKey, validated.data);
+    const stored: StoredOrder = { ...validated.data, sig, pub: publicKeyParam(publicKey) };
     saveStoreProfile({ name: order.storeName, cnpj: order.storeCnpj, pixKey: order.storePixKey });
-    onChange([validated.data, ...orders]);
-    setCreated(validated.data);
+    onChange([stored, ...orders]);
+    setCreated(stored);
     setCustomerName('');
     setProduct('');
     setValue('');
@@ -89,7 +108,7 @@ export default function CriarPedido({
   }
 
   const createdUrl = created
-    ? `${window.location.origin}${window.location.pathname}#/verificar?pid=${encodeURIComponent(created.id)}&sig=${signOrder(getStoreSecret(), created)}`
+    ? `${window.location.origin}${window.location.pathname}#/verificar?pid=${encodeURIComponent(created.id)}&sig=${encodeURIComponent(created.sig)}&pub=${encodeURIComponent(created.pub)}`
     : '';
   const pixType = storePixKey.trim() ? pixKeyType(storePixKey) : null;
 
@@ -113,6 +132,15 @@ export default function CriarPedido({
           rastreio antes de gerar o link — um dado errado não vira link.
         </p>
       </div>
+
+      <Card>
+        <VaultPanel onChange={() => forceVaultRefresh((n) => n + 1)} />
+        {!isVaultUnlocked() && vaultExists() ? (
+          <p className="mt-2 text-xs text-ink-soft">
+            Desbloqueie o cofre com a senha da loja para assinar o pedido. A senha nunca é guardada.
+          </p>
+        ) : null}
+      </Card>
 
       <form onSubmit={submit} noValidate>
         <Card className="space-y-4">
@@ -154,6 +182,11 @@ export default function CriarPedido({
               <input className={inputClass} value={trackingCode} onChange={(e) => setTrackingCode(e.target.value.toUpperCase())} placeholder="AA123456789BR" maxLength={13} autoComplete="off" />
             </Field>
           </div>
+          {formError ? (
+            <p className="text-sm font-semibold text-alert-700" role="alert">
+              {formError}
+            </p>
+          ) : null}
           <div>
             <button type="submit" className={primaryBtn}>
               Gerar link verificado
@@ -180,7 +213,7 @@ export default function CriarPedido({
             <button type="button" className={ghostBtn} onClick={() => copy(whatsappMessage(created, createdUrl), 'zap')}>
               {copied === 'zap' ? 'Mensagem copiada!' : 'Copiar mensagem do WhatsApp'}
             </button>
-            <a className={ghostBtn} href={routeHref({ name: 'verificar', pid: created.id, sig: signOrder(getStoreSecret(), created) })}>
+            <a className={ghostBtn} href={routeHref({ name: 'verificar', pid: created.id, sig: created.sig, pub: created.pub })}>
               Abrir página do cliente
             </a>
           </div>

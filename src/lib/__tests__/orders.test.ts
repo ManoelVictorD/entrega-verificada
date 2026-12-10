@@ -1,12 +1,11 @@
-// Pedido + assinatura HMAC: o selo tem que quebrar com qualquer adulteração.
+// Pedido + assinatura ECDSA: o selo tem que quebrar com qualquer adulteração.
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import {
-  canTransition, formatBrl, newOrderId, nextStatus, orderSchema,
-  signOrder, verifyOrderSignature, whatsappMessage, type Order,
+  canTransition, formatBrl, newOrderId, nextStatus, orderSchema, publicKeyParam,
+  signOrder, verifyOrderSignature, whatsappMessage, type Order, type StoredOrder,
 } from '../orders';
-
-const SECRET = 'chave-de-teste-da-loja-0123456789abcdef';
+import { exportPublicKey, generateKeyPair } from '../signing';
 
 function baseOrder(overrides: Partial<Order> = {}): Order {
   return {
@@ -24,17 +23,21 @@ function baseOrder(overrides: Partial<Order> = {}): Order {
   };
 }
 
-describe('assinatura HMAC do pedido', () => {
-  it('assinatura válida verifica', () => {
+describe('assinatura ECDSA do pedido', () => {
+  it('assinatura válida verifica com a chave pública do link', async () => {
+    const kp = await generateKeyPair();
     const order = baseOrder();
-    const sig = signOrder(SECRET, order);
-    expect(sig).toMatch(/^[0-9a-f]{32}$/);
-    expect(verifyOrderSignature(SECRET, order, sig)).toBe(true);
+    const sig = await signOrder(kp.privateKey, order);
+    expect(sig).toMatch(/^[A-Za-z0-9_-]{86,88}$/);
+    const pub = publicKeyParam(await exportPublicKey(kp.publicKey));
+    expect(await verifyOrderSignature(pub, order, sig)).toBe(true);
   });
 
-  it('qualquer campo adulterado quebra o selo', () => {
+  it('qualquer campo adulterado quebra o selo', async () => {
+    const kp = await generateKeyPair();
     const order = baseOrder();
-    const sig = signOrder(SECRET, order);
+    const sig = await signOrder(kp.privateKey, order);
+    const pub = publicKeyParam(await exportPublicKey(kp.publicKey));
     const tampered: Array<Partial<Order>> = [
       { valueCents: 6769 }, // o valor da "taxa" do golpe
       { storePixKey: 'golpista@pix-falso.com' },
@@ -45,38 +48,52 @@ describe('assinatura HMAC do pedido', () => {
       { id: 'ev-20261210-zzzz' },
     ];
     for (const change of tampered) {
-      expect(verifyOrderSignature(SECRET, { ...order, ...change }, sig)).toBe(false);
+      expect(await verifyOrderSignature(pub, { ...order, ...change }, sig)).toBe(false);
     }
   });
 
-  it('chave errada não verifica', () => {
+  it('chave pública errada não verifica', async () => {
+    const a = await generateKeyPair();
+    const b = await generateKeyPair();
     const order = baseOrder();
-    const sig = signOrder(SECRET, order);
-    expect(verifyOrderSignature('outra-chave', order, sig)).toBe(false);
+    const sig = await signOrder(a.privateKey, order);
+    const pubB = publicKeyParam(await exportPublicKey(b.publicKey));
+    expect(await verifyOrderSignature(pubB, order, sig)).toBe(false);
   });
 
-  it('assinatura ausente, curta ou malformada é falsa (fail-closed)', () => {
+  it('assinatura ausente, curta ou malformada é falsa (fail-closed)', async () => {
+    const kp = await generateKeyPair();
     const order = baseOrder();
-    expect(verifyOrderSignature(SECRET, order, '')).toBe(false);
-    expect(verifyOrderSignature(SECRET, order, 'abc')).toBe(false);
-    expect(verifyOrderSignature(SECRET, order, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')).toBe(false);
-    expect(verifyOrderSignature(SECRET, order, 'ABCDEF0123456789ABCDEF0123456789')).toBe(false);
+    const pub = publicKeyParam(await exportPublicKey(kp.publicKey));
+    expect(await verifyOrderSignature(pub, order, '')).toBe(false);
+    expect(await verifyOrderSignature(pub, order, 'abc')).toBe(false);
+    expect(await verifyOrderSignature(pub, order, 'z'.repeat(88))).toBe(false);
+    expect(await verifyOrderSignature('', order, 'A'.repeat(88))).toBe(false);
+    expect(await verifyOrderSignature('não-base64!', order, 'A'.repeat(88))).toBe(false);
   });
 
-  it('a mesma chave em dois pedidos dá assinaturas diferentes', () => {
-    const a = signOrder(SECRET, baseOrder());
-    const b = signOrder(SECRET, baseOrder({ id: 'ev-20261210-efgh', valueCents: 100 }));
-    expect(a).not.toBe(b);
-  });
-
-  it('propriedade: assinatura é determinística', () => {
-    fc.assert(
-      fc.property(fc.string({ minLength: 1, maxLength: 40 }), (secret) => {
-        const order = baseOrder();
-        expect(signOrder(secret, order)).toBe(signOrder(secret, order));
+  it('propriedade: a mesma chave assina pedidos diferentes e cada um verifica', async () => {
+    const kp = await generateKeyPair();
+    const pub = publicKeyParam(await exportPublicKey(kp.publicKey));
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 100, max: 99999 }), async (cents) => {
+        const order = baseOrder({ valueCents: cents });
+        const sig = await signOrder(kp.privateKey, order);
+        expect(await verifyOrderSignature(pub, order, sig)).toBe(true);
+        expect(await verifyOrderSignature(pub, { ...order, valueCents: cents + 1 }, sig)).toBe(false);
       }),
-      { numRuns: 25 },
+      { numRuns: 10 },
     );
+  });
+
+  it('os pedidos demo pré-assinados verificam com a chave pública demo', async () => {
+    const { DEMO_ORDERS } = await import('../demo');
+    expect(DEMO_ORDERS.length).toBe(2);
+    for (const demo of DEMO_ORDERS) {
+      expect(await verifyOrderSignature(demo.pub, demo, demo.sig)).toBe(true);
+      // Adulterar o valor quebra o selo demo (o golpe da "taxa").
+      expect(await verifyOrderSignature(demo.pub, { ...demo, valueCents: 6769 }, demo.sig)).toBe(false);
+    }
   });
 });
 
@@ -126,7 +143,7 @@ describe('formatação e mensagem', () => {
   });
   it('mensagem de WhatsApp traz link, rastreio e aviso de taxa', () => {
     const url = 'https://manoelvictord.github.io/entrega-verificada/#/verificar?pid=ev-1&sig=abc';
-    const msg = whatsappMessage(baseOrder(), url);
+    const msg = whatsappMessage({ ...baseOrder(), sig: 'A'.repeat(88), pub: 'e30' } as StoredOrder, url);
     expect(msg).toContain(url);
     expect(msg).toContain('AA123456789BR');
     expect(msg).toContain('nunca pede taxa extra');

@@ -9,21 +9,19 @@
  * Captura TODAS as mensagens do console (log, info, warning, error),
  * exceções não tratadas (pageerror) e requisições falhadas durante o
  * carregamento + a interação básica (navegar pelas 4 abas, verificar um
- * pedido demo com selo válido, rodar o verificador de link no exemplo de
- * golpe e criar um pedido pelo formulário), e sai com código diferente de
- * zero se houver qualquer mensagem — imprimindo a lista completa.
+ * pedido demo com selo válido, verificar a assinatura adulterada, rodar o
+ * verificador de link no exemplo de golpe, criar o cofre com senha e criar
+ * um pedido pelo formulário), e sai com código diferente de zero se houver
+ * qualquer mensagem — imprimindo a lista completa.
  *
- * A assinatura do link de verificação é calculada aqui com o node:crypto
- * (createHmac) sobre a mensagem canônica — o mesmo algoritmo do app, cuja
- * igualdade com o node:crypto é coberta pelos testes (`orders.test.ts` +
- * `sha256.test.ts`). A chave HMAC é lida do localStorage do navegador,
- * onde o app a gerou na primeira abertura.
+ * O link de verificação NÃO é calculado aqui: o script clica no botão
+ * "Ver página do cliente" do painel (o caminho real da loja) e, para o caso
+ * adulterado, altera o último caractere da assinatura no endereço.
  *
  * Uso:
  *   CHROMIUM_EXECUTABLE=/caminho/do/chrome node scripts/console-check.mjs <url> [timeoutMs]
  */
 import { chromium } from 'playwright-core';
-import { createHmac } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -80,21 +78,6 @@ function fail(message) {
   process.exitCode = process.exitCode ?? 1;
 }
 
-// Mensagem canônica assinada — espelha `signedMessage` de src/lib/orders.ts.
-function signedMessage(order) {
-  return [
-    'entrega-verificada:v1',
-    order.id,
-    order.storeName.trim(),
-    order.storeCnpj.replace(/\D/g, ''),
-    order.storePixKey.trim(),
-    order.customerName.trim(),
-    order.product.trim(),
-    String(order.valueCents),
-    order.trackingCode.trim().toUpperCase(),
-  ].join('|');
-}
-
 let browser;
 try {
   browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
@@ -123,29 +106,28 @@ try {
       await page.waitForTimeout(800);
     }
 
-    // 2. Verificar um pedido demo com selo válido.
-    const demo = await page.evaluate(() => {
-      const secret = localStorage.getItem('entrega-verificada:store-secret:v1') ?? '';
-      const orders = JSON.parse(localStorage.getItem('entrega-verificada:orders:v1') ?? '[]');
-      return { secret, order: orders[0] ?? null };
+    // 2. Verificar um pedido demo com selo válido (caminho real: botão do painel).
+    await page.getByRole('link', { name: 'Painel da loja', exact: true }).first().click({ timeout: timeoutMs });
+    await page.waitForTimeout(800);
+    await page.getByRole('link', { name: 'Ver página do cliente' }).first().click({ timeout: timeoutMs });
+    await page.waitForTimeout(1500);
+    if ((await page.getByText('Selo de autenticidade válido').count()) === 0) {
+      fail('a página de verificação não mostrou o selo válido para o pedido demo.');
+    }
+    // 3. Mesmo link com assinatura adulterada tem que mostrar o alerta.
+    const goodUrl = page.url();
+    // Adultera um caractere do MEIO da assinatura: o último caractere carrega
+    // só bits de preenchimento do base64 (trocar 'A' por 'B' ali não muda o
+    // byte decodificado — a assinatura continuaria válida).
+    const badUrl = goodUrl.replace(/sig=([^&]+)/, (_m, sig) => {
+      const mid = sig[20] === 'A' ? 'B' : 'A';
+      return `sig=${sig.slice(0, 20)}${mid}${sig.slice(21)}`;
     });
-    if (!demo.order || !demo.secret) {
-      fail('pedido demo ou chave HMAC não encontrados no localStorage — o check não vale.');
+    if (badUrl === goodUrl) {
+      fail('não foi possível adulterar a assinatura no endereço — o check não vale.');
     } else {
-      const sig = createHmac('sha256', demo.secret).update(signedMessage(demo.order), 'utf8').digest('hex').slice(0, 32);
-      const base = url.endsWith('/') ? url.slice(0, -1) : url;
-      // A base do app termina com '/': o hash vem DEPOIS dela
-      // ('.../entrega-verificada/#/verificar?...'). Sem a barra, o
-      // vite preview redireciona e o hash se perde.
-      await page.goto(`${base}/#/verificar?pid=${encodeURIComponent(demo.order.id)}&sig=${sig}`, { waitUntil: 'load', timeout: timeoutMs });
-      await page.waitForTimeout(1200);
-      if ((await page.getByText('Selo de autenticidade válido').count()) === 0) {
-        fail('a página de verificação não mostrou o selo válido para o pedido demo.');
-      }
-      // 3. Mesmo pedido com assinatura adulterada tem que mostrar o alerta.
-      const badSig = sig.slice(0, 31) + (sig[31] === '0' ? '1' : '0');
-      await page.goto(`${base}/#/verificar?pid=${encodeURIComponent(demo.order.id)}&sig=${badSig}`, { waitUntil: 'load', timeout: timeoutMs });
-      await page.waitForTimeout(1200);
+      await page.goto(badUrl, { waitUntil: 'load', timeout: timeoutMs });
+      await page.waitForTimeout(1500);
       if ((await page.getByText('não passou na verificação').count()) === 0) {
         fail('a assinatura adulterada não gerou o alerta na página de verificação.');
       }
@@ -160,8 +142,20 @@ try {
       fail('o verificador de link não marcou o exemplo de golpe como golpe.');
     }
 
-    // 5. Criar pedido pelo formulário (caminho principal da loja).
+    // 5. Criar o cofre com senha e criar um pedido pelo formulário.
     await page.getByRole('link', { name: 'Criar pedido', exact: true }).first().click({ timeout: timeoutMs });
+    await page.waitForTimeout(800);
+    // O cofre aparece no topo de Criar pedido quando não há cofre.
+    const passphraseInput = page.getByPlaceholder('Mínimo 8 caracteres');
+    if ((await passphraseInput.count()) > 0) {
+      await passphraseInput.first().fill('senha-console-123');
+      await page.getByPlaceholder('Digite a senha de novo').fill('senha-console-123');
+      await page.getByRole('button', { name: 'Criar cofre', exact: true }).click({ timeout: timeoutMs });
+      await page.waitForTimeout(1200);
+      if ((await page.getByText('Cofre desbloqueado').count()) === 0) {
+        fail('o cofre não desbloqueou depois de criado.');
+      }
+    }
     await page.getByPlaceholder('Ex.: Papelaria Horizonte').fill('Loja Teste Console');
     await page.getByPlaceholder('00.000.000/0001-00').fill('12.345.678/0001-95');
     await page.getByPlaceholder('Ex.: contato@loja.com.br').fill('contato@lojateste.com.br');
@@ -170,9 +164,15 @@ try {
     await page.getByPlaceholder('89,90').fill('42,90');
     await page.getByPlaceholder('AA123456789BR').fill('CC123456789BR');
     await page.getByRole('button', { name: 'Gerar link verificado' }).click({ timeout: timeoutMs });
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(1500);
     if ((await page.getByText('Link verificado gerado').count()) === 0) {
       fail('o formulário de criar pedido não gerou o link verificado.');
+    }
+    // 6. O pedido recém-criado verifica (clica em "Abrir página do cliente").
+    await page.getByRole('link', { name: 'Abrir página do cliente' }).click({ timeout: timeoutMs });
+    await page.waitForTimeout(1500);
+    if ((await page.getByText('Selo de autenticidade válido').count()) === 0) {
+      fail('o pedido criado pelo formulário não mostrou o selo válido.');
     }
   }
 } catch (error) {
@@ -192,4 +192,4 @@ if (findings.length > 0) {
   process.exit(1);
 }
 
-console.log('OK: console totalmente silencioso — 0 mensagens (app montado, 4 abas navegadas, selo válido + selo adulterado, verificador de link, pedido criado).');
+console.log('OK: console totalmente silencioso — 0 mensagens (app montado, 4 abas navegadas, selo válido + selo adulterado, verificador de link, cofre criado, pedido criado e verificado).');

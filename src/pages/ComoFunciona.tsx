@@ -36,9 +36,10 @@ export default function ComoFunciona() {
             chave Pix com formato válido, rastreio no padrão dos Correios).
           </li>
           <li>
-            <strong className="text-ink">O app assina o pedido</strong> com uma chave secreta
-            só da loja (HMAC-SHA256) e gera o link com a assinatura. O link é o da própria
-            página — a loja não precisa de domínio novo.
+            <strong className="text-ink">O app assina o pedido</strong> com a chave privada
+            da loja (assinatura digital ECDSA, guardada no cofre com senha) e gera o link com
+            a assinatura e a chave pública. O link é o da própria página — a loja não
+            precisa de domínio novo.
           </li>
           <li>
             <strong className="text-ink">A loja compartilha o link no WhatsApp</strong> com
@@ -46,7 +47,7 @@ export default function ComoFunciona() {
           </li>
           <li>
             <strong className="text-ink">O cliente abre o link e vê o selo</strong>: o app
-            recalcula a assinatura com os dados do pedido. Se qualquer dado foi alterado
+            verifica a assinatura com a chave pública que veio no link. Se qualquer dado foi alterado
             (valor, chave Pix, rastreio), a assinatura não bate e o selo some — e a página
             avisa para não pagar.
           </li>

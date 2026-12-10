@@ -1,21 +1,37 @@
 // Verificar.tsx — a página pública de verificação do pedido (o que o cliente vê).
 //
 // O cliente abre o link do WhatsApp e confere, nesta ordem: o selo (a
-// assinatura HMAC bate?), a loja (nome + CNPJ), o rastreio oficial e a
-// chave Pix verificada (mascarada). Se a assinatura não bater, a página
+// assinatura ECDSA bate com a chave pública do link?), a loja (nome + CNPJ),
+// o rastreio oficial e a chave Pix verificada (mascarada). Se a assinatura
+// não bater, a página
 // mostra o ALERTA em vez do selo — e diz exatamente o que fazer.
-import { getStoreSecret, loadOrders } from '../lib/store';
+import { useEffect, useMemo, useState } from 'react';
+import { loadOrders } from '../lib/store';
 import { formatBrl, formatDatePt, formatDateTimePt, verifyOrderSignature, STATUS_INDEX, STATUS_LABELS } from '../lib/orders';
 import { formatCnpj } from '../lib/cnpj';
 import { maskPixKey, pixKeyType, pixKeyTypeLabel } from '../lib/pix';
 import { officialTrackingUrl, trackingTimeline } from '../lib/tracking';
 import { Card, Seal, SectionTitle } from '../components/ui';
 
-export default function Verificar({ pid, sig }: { pid: string; sig: string }) {
-  const orders = loadOrders();
-  const order = orders.find((o) => o.id === pid);
+export default function Verificar({ pid, sig, pub }: { pid: string; sig: string; pub: string }) {
+  // O pedido é dado local (localStorage, síncrono); a verificação é
+  // assíncrona (WebCrypto) e usa SÓ a chave pública do link: nenhum segredo
+  // existe no navegador do cliente (ECDSA, ver signing.ts).
+  const order = useMemo(() => loadOrders().find((o) => o.id === pid), [pid]);
+  const [valid, setValid] = useState<boolean | null>(null);
 
-  if (!pid || !sig) {
+  useEffect(() => {
+    if (!order) return;
+    let cancelled = false;
+    void verifyOrderSignature(pub, order, sig).then((ok) => {
+      if (!cancelled) setValid(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [order, sig, pub]);
+
+  if (!pid || !sig || !pub) {
     return (
       <Card>
         <h1 className="font-display text-2xl font-bold text-seal-900">Link incompleto</h1>
@@ -50,7 +66,14 @@ export default function Verificar({ pid, sig }: { pid: string; sig: string }) {
     );
   }
 
-  const valid = verifyOrderSignature(getStoreSecret(), order, sig);
+  if (valid === null) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-10 text-center">
+        <p className="text-sm text-ink-soft">Verificando a assinatura do pedido…</p>
+      </div>
+    );
+  }
+
   const timeline = trackingTimeline(order.trackingCode, order.createdAt, STATUS_INDEX[order.status]);
 
   return (

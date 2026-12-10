@@ -7,16 +7,16 @@
 > 24 h. Comunicação: issue no repositório + aviso no README se houver
 > usuário afetado. Registro: post-mortem curto nesta pasta.
 
-## 1. Chave HMAC da loja vazada (o incidente mais grave deste projeto)
+## 1. Chave privada da loja vazada (o incidente mais grave deste projeto)
 
-**Sinal:** a chave aparece em log, mensagem, issue, backup ou em outro aparelho.
+**Sinal:** a chave privada (ou a senha do cofre) aparece em log, mensagem, issue, backup ou em outro aparelho. O texto cifrado do cofre sozinho NÃO é vazamento — sem a senha, a chave não sai dele.
 
 **Conter (agora):**
-1. No painel, girar a chave de assinatura (1 clique, com confirmação).
+1. No painel, girar a chave de assinatura (com confirmação) — a chave antiga morre na hora.
 2. Gerar os links de todos os pedidos ativos de novo e reenviar no WhatsApp.
 3. Avisar os clientes com pedido a caminho: “o link antigo não vale mais; use o novo”.
 
-**Erradicar:** apagar a cópia vazada onde ela estiver (mensagem, arquivo, backup). Se a chave foi commitada, tratar como segredo comprometido (revogar/girar primeiro, limpar o histórico depois — nunca o contrário).
+**Erradicar:** apagar a cópia vazada onde ela estiver (mensagem, arquivo, backup). Se a chave foi commitada, tratar como segredo comprometido (revogar/girar primeiro, limpar o histórico depois — nunca o contrário). Trocar a senha do cofre também.
 
 **Recuperar:** conferir que todos os links novos validam o selo e que nenhum link antigo valida mais.
 
@@ -48,7 +48,7 @@
 
 **Conter:** tratar como P0 — o projeto perde o sentido se o selo não for confiável. Suspender a divulgação do link até a correção.
 
-**Erradicar:** revisar `signedMessage` (todos os campos cobertos?), `verifyOrderSignature` (fail-closed?) e o `sha256.ts` (vetores oficiais passam?).
+**Erradicar:** revisar `signedMessage` (todos os campos cobertos?), `verifyOrderSignature` (fail-closed?) e o `signing.ts`/`keyvault.ts` (oráculo `node:crypto` passa?).
 
 **Recuperar:** testes adversários (§1 do TESTE-ADVERSARIO.md) todos verdes + nova auditoria antes de republicar.
 

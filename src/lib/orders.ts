@@ -1,14 +1,16 @@
-// orders.ts — o pedido e a assinatura HMAC que prova a autenticidade.
+// orders.ts — o pedido e a assinatura digital que prova a autenticidade.
 //
-// COMO O GOLPE É DERROTADO: a loja gera um link com a assinatura HMAC
-// (chave só da loja) sobre os dados do pedido. O cliente abre o link e o
-// app recalcula a assinatura: se qualquer dado foi alterado (valor, chave
-// Pix, rastreio), a assinatura não bate e o selo some. O golpista não tem
-// a chave da loja — então não consegue forjar um selo válido, mesmo
-// clonando a aparência da página. Ver THREAT-MODEL §2.
+// COMO O GOLPE É DERROTADO: a loja assina o pedido com a chave PRIVADA dela
+// (guardada no cofre com senha, ver keyvault.ts) e o link carrega a
+// assinatura + a chave PÚBLICA. O cliente abre o link e o app verifica a
+// assinatura com a chave pública: se qualquer dado foi alterado (valor,
+// chave Pix, rastreio), a assinatura não bate e o selo some. O golpista não
+// tem a chave privada da loja — então não consegue forjar um selo válido,
+// mesmo clonando a aparência da página. E a verificação não precisa de
+// nenhum segredo: a chave pública não é segredo. Ver THREAT-MODEL §2.
 
 import { z } from 'zod';
-import { hmacSha256Hex, timingSafeEqualHex } from './sha256';
+import { decodePublicKey, encodePublicKey, importPublicKey, signMessage, verifyMessage, type PublicKeyParts } from './signing';
 import { isValidCnpj } from './cnpj';
 import { isValidPixKey } from './pix';
 import { isValidTrackingCode, normalizeTrackingCode } from './tracking';
@@ -56,10 +58,22 @@ export const orderSchema = z.object({
 
 export type Order = z.infer<typeof orderSchema>;
 
+/**
+ * Pedido guardado: o pedido + a assinatura + a chave pública (o que o link
+ * carrega). A assinatura e a pública NÃO entram na mensagem assinada — elas
+ * são o envelope, não o conteúdo.
+ */
+export const storedOrderSchema = orderSchema.extend({
+  sig: z.string().regex(/^[A-Za-z0-9_-]{86,88}$/),
+  pub: z.string().min(10).max(512),
+});
+
+export type StoredOrder = z.infer<typeof storedOrderSchema>;
+
 /** Mensagem canônica assinada: qualquer mudança em um campo quebra o selo. */
 export function signedMessage(order: Order): string {
   return [
-    'entrega-verificada:v1',
+    'entrega-verificada:v2',
     order.id,
     order.storeName.trim(),
     order.storeCnpj.replace(/\D/g, ''),
@@ -71,19 +85,27 @@ export function signedMessage(order: Order): string {
   ].join('|');
 }
 
-/** Assinatura curta (primeiros 32 hex = 16 bytes) do pedido. */
-export function signOrder(secret: string, order: Order): string {
-  return hmacSha256Hex(secret, signedMessage(order)).slice(0, 32);
+/** Assina o pedido com a chave privada da loja (desbloqueada). */
+export async function signOrder(privateKey: CryptoKey, order: Order): Promise<string> {
+  return signMessage(privateKey, signedMessage(order));
 }
 
 /**
- * Verifica a assinatura de um pedido (comparação em tempo constante).
- * Devolve falso para assinatura ausente, curta ou diferente — nunca
- * "verdadeiro por falta de dado" (fail-closed, OWASP A10:2025).
+ * Verifica a assinatura de um pedido com a chave pública do link.
+ * Devolve falso para chave pública inválida, assinatura ausente, curta ou
+ * diferente — nunca "verdadeiro por falta de dado" (fail-closed, OWASP A10:2025).
  */
-export function verifyOrderSignature(secret: string, order: Order, signature: string): boolean {
-  if (!signature || !/^[0-9a-f]{32}$/.test(signature)) return false;
-  return timingSafeEqualHex(signOrder(secret, order), signature);
+export async function verifyOrderSignature(pubParam: string, order: Order, signature: string): Promise<boolean> {
+  const parts = decodePublicKey(pubParam);
+  if (!parts) return false;
+  const publicKey = await importPublicKey(parts);
+  if (!publicKey) return false;
+  return verifyMessage(publicKey, signature, signedMessage(order));
+}
+
+/** A chave pública (em parâmetro de link) de um par {x, y}. */
+export function publicKeyParam(parts: PublicKeyParts): string {
+  return encodePublicKey(parts);
 }
 
 /** Gera um id de pedido legível: EV-20261210-XXXX (4 letras/dígitos). */
@@ -120,7 +142,7 @@ export function formatDateTimePt(iso: string): string {
  * Mensagem de WhatsApp da loja para o cliente, com o link verificável.
  * O link é o da própria página (mesma origem) — nunca um domínio novo.
  */
-export function whatsappMessage(order: Order, verifyUrl: string): string {
+export function whatsappMessage(order: StoredOrder, verifyUrl: string): string {
   return [
     `Olá, ${order.customerName}! Seu pedido ${order.product} (${formatBrl(order.valueCents)}) foi postado.`,
     '',

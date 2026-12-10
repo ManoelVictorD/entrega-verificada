@@ -9,7 +9,7 @@
 // e limpo pode ser golpe, e um domínio legítimo pode parecer suspeito.
 // Por isso o veredito "seguro" nunca diz "é 100% seguro": diz que nenhum
 // sinal de golpe foi encontrado E que a confirmação final é o selo de
-// autenticidade da página de entrega verificada (assinatura HMAC).
+// autenticidade da página de entrega verificada (assinatura ECDSA).
 
 export type Verdict = 'golpe' | 'suspeito' | 'seguro';
 

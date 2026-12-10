@@ -1,15 +1,14 @@
-// store.ts — persistência local da loja (demo) e chave HMAC.
+// store.ts — persistência local da loja (demo).
 //
 // TUDO FICA NO NAVEGADOR (localStorage): não há servidor, não há conta,
-// nada é enviado para lugar nenhum. A chave HMAC da loja é gerada no
-// primeiro uso e guardada no navegador da loja — é o equivalente, na demo,
-// ao segredo que em produção viveria no servidor (ver THREAT-MODEL §4).
-// Os pedidos de demonstração são marcados como DEMO e podem ser apagados.
+// nada é enviado para lugar nenhum. Os pedidos guardam a assinatura e a
+// chave PÚBLICA (nenhuma das duas é segredo). A chave PRIVADA nunca passa
+// por aqui — ela vive cifrada no cofre (keyvault.ts).
 
-import { orderSchema, type Order } from './orders';
+import { storedOrderSchema, type StoredOrder } from './orders';
+import { DEMO_ORDERS } from './demo';
 
-const ORDERS_KEY = 'entrega-verificada:orders:v1';
-const SECRET_KEY = 'entrega-verificada:store-secret:v1';
+const ORDERS_KEY = 'entrega-verificada:orders:v2';
 const STORE_KEY = 'entrega-verificada:store-profile:v1';
 
 export interface StoreProfile {
@@ -32,46 +31,11 @@ function writeJson(key: string, value: unknown): void {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
-/** Chave HMAC da loja (64 hex = 32 bytes). Gerada no primeiro uso. */
-export function getStoreSecret(): string {
-  let secret = '';
-  try {
-    secret = localStorage.getItem(SECRET_KEY) ?? '';
-  } catch {
-    secret = '';
-  }
-  if (!/^[0-9a-f]{64}$/.test(secret)) {
-    const bytes = new Uint8Array(32);
-    crypto.getRandomValues(bytes);
-    secret = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-    try {
-      localStorage.setItem(SECRET_KEY, secret);
-    } catch {
-      // Navegador sem localStorage (modo privado restrito): a chave vive
-      // só na sessão — o selo continua funcionando nesta sessão.
-    }
-  }
-  return secret;
-}
-
-/** Gira a chave HMAC (invalida todos os selos antigos — avisa na tela). */
-export function rotateStoreSecret(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  const secret = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  try {
-    localStorage.setItem(SECRET_KEY, secret);
-  } catch {
-    // Sem persistência: a chave nova vale só nesta sessão.
-  }
-  return secret;
-}
-
-export function loadOrders(): Order[] {
+export function loadOrders(): StoredOrder[] {
   const raw = readJson<unknown[]>(ORDERS_KEY, []);
-  const orders: Order[] = [];
+  const orders: StoredOrder[] = [];
   for (const item of raw) {
-    const parsed = orderSchema.safeParse(item);
+    const parsed = storedOrderSchema.safeParse(item);
     if (parsed.success) orders.push(parsed.data);
     // Item inválido (dado corrompido ou de versão antiga) é ignorado em
     // vez de quebrar o painel (A10 — resiliência a dado inconsistente).
@@ -79,7 +43,7 @@ export function loadOrders(): Order[] {
   return orders.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
-export function saveOrders(orders: Order[]): void {
+export function saveOrders(orders: StoredOrder[]): void {
   writeJson(ORDERS_KEY, orders);
 }
 
@@ -95,35 +59,7 @@ export function saveStoreProfile(profile: StoreProfile): void {
   writeJson(STORE_KEY, profile);
 }
 
-/** Pedidos de demonstração (loja fictícia, dados sintéticos). */
-export function seedDemoOrders(): Order[] {
-  const now = Date.now();
-  const day = 24 * 60 * 60 * 1000;
-  const demo: Order[] = [
-    {
-      id: 'ev-20261209-demo1',
-      storeName: 'Papelaria Horizonte (DEMO)',
-      storeCnpj: '12.345.678/0001-95',
-      storePixKey: 'contato@papelariahorizonte.com.br',
-      customerName: 'Ana Souza',
-      product: 'Kit papelaria criativa — 12 itens',
-      valueCents: 8990,
-      trackingCode: 'AA123456789BR',
-      status: 'em_transito',
-      createdAt: new Date(now - 2 * day).toISOString(),
-    },
-    {
-      id: 'ev-20261210-demo2',
-      storeName: 'Papelaria Horizonte (DEMO)',
-      storeCnpj: '12.345.678/0001-95',
-      storePixKey: 'contato@papelariahorizonte.com.br',
-      customerName: 'Carlos Mendes',
-      product: 'Caderno artesanal capa dura',
-      valueCents: 5490,
-      trackingCode: 'BR987654321BR',
-      status: 'saiu_para_entrega',
-      createdAt: new Date(now - 1 * day).toISOString(),
-    },
-  ];
-  return demo.filter((o) => orderSchema.safeParse(o).success);
+/** Pedidos de demonstração (loja fictícia, dados sintéticos, pré-assinados). */
+export function seedDemoOrders(): StoredOrder[] {
+  return DEMO_ORDERS.filter((o) => storedOrderSchema.safeParse(o).success);
 }
