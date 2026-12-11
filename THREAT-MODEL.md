@@ -243,3 +243,5 @@ corrigir + CI), build adulterado (reverter deploy + auditar Actions).
 | Data | O quê | Resultado |
 | ---- | ----- | --------- |
 | 2026-12-10 | Baseline v2.7 (A32): Node 24.22.3 → 24.24.0 (release de segurança de 09/dez/2026, 17 CVEs) — `engines`, CI (`setup-node`), pages.yml e README | CI re-verificado verde no novo HEAD |
+
+- **Canary tokens (A49):** sem canary URL plantada nesta versão — a geração de token no canarytokens.org exige e-mail de alerta + desafio Turnstile, que dependem do Manoel (auditoria 11/12/2026); reavaliar quando ele informar o e-mail de alerta.
