@@ -86,6 +86,7 @@ Requisitos: Node ≥ 24.24.0 (release de segurança de 09/dez/2026 — baseline 
 - **Receita Federal** — dígitos verificadores do CNPJ (Módulo 11).
 - **WebCrypto (ECDSA P-256 + SHA-256, PBKDF2, AES-GCM)** — padrões do navegador; a interoperabilidade com o `node:crypto` é testada como oráculo.
 - **OWASP Top 10:2025** — A10 (falha fechada), A05 (injeção), A02 (configuração); mapa completo no `THREAT-MODEL.md`.
+- **Canary token (A49):** tripwire de detecção — http://canarytokens.com/articles/waww05kite87rjwvztj07t7yv/contact.php — se alguém acessar essa URL, um alerta vai para o e-mail de monitoramento do mantenedor.
 
 ## Próximos passos / Roadmap
 
