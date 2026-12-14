@@ -71,12 +71,17 @@ export default function Verificar({
   }
 
   if (!order) {
+    // Payload presente mas ilegível = link adulterado ou truncado: é falha
+    // de verificação, com o mesmo alerta da assinatura inválida — nunca um
+    // neutro "não encontrado" que o cliente possa confundir com erro nosso.
     return (
-      <Card>
-        <h1 className="font-display text-2xl font-bold text-alert-700">Pedido não encontrado</h1>
+      <Card className={d ? 'border-2 border-alert-700 bg-alert-50' : undefined}>
+        <h1 className="font-display text-2xl font-bold text-alert-700">
+          {d ? 'Atenção: este link não passou na verificação' : 'Pedido não encontrado'}
+        </h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
           {d
-            ? 'O pedido deste link está fora do formato esperado e não pôde ser lido. Não pague nada por este link.'
+            ? 'O pedido deste link está fora do formato esperado e não pôde ser lido — alguém pode ter alterado o link. Não pague nada por este link; peça à loja o link verificado de novo, por outro canal.'
             : `Não encontramos o pedido ${pid} neste aparelho. Links antigos só abrem onde o pedido foi criado; peça à loja um link novo, que leva o pedido assinado inteiro e abre em qualquer aparelho.`}
         </p>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">

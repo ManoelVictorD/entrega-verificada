@@ -16,7 +16,9 @@
  *
  * O link de verificação NÃO é calculado aqui: o script clica no botão
  * "Ver página do cliente" do painel (o caminho real da loja) e, para o caso
- * adulterado, altera o último caractere da assinatura no endereço.
+ * adulterado, decodifica o payload `d` desse link, altera um caractere do
+ * meio da assinatura dentro dele e recodifica (payload íntegro, assinatura
+ * inválida — é esse caminho que tem que gerar o alerta).
  *
  * Uso:
  *   CHROMIUM_EXECUTABLE=/caminho/do/chrome node scripts/console-check.mjs <url> [timeoutMs]
@@ -116,14 +118,39 @@ try {
     }
     // 3. Mesmo link com assinatura adulterada tem que mostrar o alerta.
     const goodUrl = page.url();
+    // Formato atual (auditoria 14/12): o link carrega o payload COMPLETO em
+    // `d` (JSON em base64url com dados + sig + pub). Adulterar um caractere
+    // do meio de `d` quebra o JSON/schema antes da verificação — a página
+    // cai em "fora do formato" e o caminho da assinatura nunca é exercido.
+    // O certo é decodificar o payload, adulterar a ASSINATURA dentro dele
+    // e recodificar: payload íntegro, assinatura inválida, alerta exigido.
     // Adultera um caractere do MEIO da assinatura: o último caractere carrega
     // só bits de preenchimento do base64 (trocar 'A' por 'B' ali não muda o
     // byte decodificado — a assinatura continuaria válida).
-    const badUrl = goodUrl.replace(/([?&](?:d|sig)=)([^&]+)/, (_m, prefix, value) => {
+    const flipMiddle = (value) => {
       const i = Math.floor(value.length / 2);
       const mid = value[i] === 'A' ? 'B' : 'A';
-      return `${prefix}${value.slice(0, i)}${mid}${value.slice(i + 1)}`;
-    });
+      return `${value.slice(0, i)}${mid}${value.slice(i + 1)}`;
+    };
+    let badUrl = goodUrl;
+    const payloadMatch = goodUrl.match(/([?&]d=)([^&]+)/);
+    if (payloadMatch) {
+      try {
+        const payload = JSON.parse(
+          Buffer.from(decodeURIComponent(payloadMatch[2]), 'base64url').toString('utf8'),
+        );
+        if (typeof payload.sig === 'string' && payload.sig.length > 2) {
+          payload.sig = flipMiddle(payload.sig);
+          const tampered = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+          badUrl = goodUrl.replace(payloadMatch[0], `${payloadMatch[1]}${encodeURIComponent(tampered)}`);
+        }
+      } catch {
+        badUrl = goodUrl; // payload ilegível: o fail abaixo acusa o check
+      }
+    } else {
+      // Link legado pid/sig/pub: adultera o parâmetro sig direto.
+      badUrl = goodUrl.replace(/([?&]sig=)([^&]+)/, (_m, prefix, value) => `${prefix}${flipMiddle(value)}`);
+    }
     if (badUrl === goodUrl) {
       fail('não foi possível adulterar a assinatura no endereço — o check não vale.');
     } else {

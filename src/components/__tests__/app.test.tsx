@@ -49,6 +49,22 @@ describe('App', () => {
     render(<App />);
     expect(await screen.findByText(/não passou na verificação/)).toBeInTheDocument();
   });
+
+  it('assinatura adulterada dentro do payload d mostra o alerta', async () => {
+    const { encodeOrderPayload } = await import('../../lib/orders');
+    const demo = DEMO_ORDERS[0];
+    const tamperedSig = `${demo.sig.slice(0, 20)}${demo.sig[20] === 'A' ? 'B' : 'A'}${demo.sig.slice(21)}`;
+    window.location.hash = `#/verificar?d=${encodeOrderPayload({ ...demo, sig: tamperedSig })}`;
+    render(<App />);
+    expect(await screen.findByText(/não passou na verificação/)).toBeInTheDocument();
+  });
+
+  it('payload d malformado (link adulterado) mostra o alerta de verificação', async () => {
+    window.location.hash = '#/verificar?d=payload-adulterado-que-nao-decodifica';
+    render(<App />);
+    expect(await screen.findByText(/não passou na verificação/)).toBeInTheDocument();
+    expect(screen.getByText(/Não pague nada por este link/)).toBeInTheDocument();
+  });
 });
 
 describe('VerificadorLink', () => {
