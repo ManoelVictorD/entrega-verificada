@@ -119,9 +119,10 @@ try {
     // Adultera um caractere do MEIO da assinatura: o último caractere carrega
     // só bits de preenchimento do base64 (trocar 'A' por 'B' ali não muda o
     // byte decodificado — a assinatura continuaria válida).
-    const badUrl = goodUrl.replace(/sig=([^&]+)/, (_m, sig) => {
-      const mid = sig[20] === 'A' ? 'B' : 'A';
-      return `sig=${sig.slice(0, 20)}${mid}${sig.slice(21)}`;
+    const badUrl = goodUrl.replace(/([?&](?:d|sig)=)([^&]+)/, (_m, prefix, value) => {
+      const i = Math.floor(value.length / 2);
+      const mid = value[i] === 'A' ? 'B' : 'A';
+      return `${prefix}${value.slice(0, i)}${mid}${value.slice(i + 1)}`;
     });
     if (badUrl === goodUrl) {
       fail('não foi possível adulterar a assinatura no endereço — o check não vale.');
