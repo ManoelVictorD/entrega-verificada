@@ -9,7 +9,7 @@
  * Captura TODAS as mensagens do console (log, info, warning, error),
  * exceções não tratadas (pageerror) e requisições falhadas durante o
  * carregamento + a interação básica (navegar pelas 4 abas, verificar um
- * pedido demo com selo válido, verificar a assinatura adulterada, rodar o
+ * pedido demo (assinatura consistente, loja não confirmada sem fingerprint), verificar a assinatura adulterada, rodar o
  * verificador de link no exemplo de golpe, criar o cofre com senha e criar
  * um pedido pelo formulário), e sai com código diferente de zero se houver
  * qualquer mensagem — imprimindo a lista completa.
@@ -111,8 +111,8 @@ try {
     await page.waitForTimeout(800);
     await page.getByRole('link', { name: 'Ver página do cliente' }).first().click({ timeout: timeoutMs });
     await page.waitForTimeout(1500);
-    if ((await page.getByText('Selo de autenticidade válido').count()) === 0) {
-      fail('a página de verificação não mostrou o selo válido para o pedido demo.');
+    if ((await page.getByText('Assinatura consistente, loja não confirmada').count()) === 0) {
+      fail('a página de verificação não mostrou o veredito de assinatura consistente do pedido demo.');
     }
     // 3. Mesmo link com assinatura adulterada tem que mostrar o alerta.
     const goodUrl = page.url();
@@ -146,7 +146,7 @@ try {
     await page.getByRole('link', { name: 'Criar pedido', exact: true }).first().click({ timeout: timeoutMs });
     await page.waitForTimeout(800);
     // O cofre aparece no topo de Criar pedido quando não há cofre.
-    const passphraseInput = page.getByPlaceholder('Mínimo 8 caracteres');
+    const passphraseInput = page.getByPlaceholder('Mínimo 12 caracteres');
     if ((await passphraseInput.count()) > 0) {
       await passphraseInput.first().fill('senha-console-123');
       await page.getByPlaceholder('Digite a senha de novo').fill('senha-console-123');
@@ -171,8 +171,8 @@ try {
     // 6. O pedido recém-criado verifica (clica em "Abrir página do cliente").
     await page.getByRole('link', { name: 'Abrir página do cliente' }).click({ timeout: timeoutMs });
     await page.waitForTimeout(1500);
-    if ((await page.getByText('Selo de autenticidade válido').count()) === 0) {
-      fail('o pedido criado pelo formulário não mostrou o selo válido.');
+    if ((await page.getByText('Assinatura consistente, loja não confirmada').count()) === 0) {
+      fail('o pedido criado pelo formulário não mostrou o veredito de assinatura consistente.');
     }
   }
 } catch (error) {
@@ -192,4 +192,4 @@ if (findings.length > 0) {
   process.exit(1);
 }
 
-console.log('OK: console totalmente silencioso — 0 mensagens (app montado, 4 abas navegadas, selo válido + selo adulterado, verificador de link, cofre criado, pedido criado e verificado).');
+console.log('OK: console totalmente silencioso — 0 mensagens (app montado, 4 abas navegadas, assinatura consistente + assinatura adulterada, verificador de link, cofre criado, pedido criado e verificado).');

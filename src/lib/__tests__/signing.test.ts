@@ -80,11 +80,14 @@ describe('ECDSA P-256 (signing)', () => {
     )).toBe(true);
   });
 
-  it('impressão digital é curta e estável por chave', async () => {
+  it('fingerprint é o SHA-256 completo, estável e distinto por chave (auditoria 14/12)', async () => {
     const kp = await generateKeyPair();
+    const outra = await generateKeyPair();
     const pub = await exportPublicKey(kp.publicKey);
-    const fp = publicKeyFingerprint(pub);
-    expect(fp.length).toBeLessThanOrEqual(20);
-    expect(publicKeyFingerprint(pub)).toBe(fp);
+    const fp = await publicKeyFingerprint(pub);
+    // Hash inteiro (64 hex agrupados), não trecho curto forjável.
+    expect(fp.replaceAll(' ', '')).toMatch(/^[0-9A-F]{64}$/);
+    expect(await publicKeyFingerprint(pub)).toBe(fp);
+    expect(await publicKeyFingerprint(await exportPublicKey(outra.publicKey))).not.toBe(fp);
   });
 });

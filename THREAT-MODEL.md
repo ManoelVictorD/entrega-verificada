@@ -10,15 +10,18 @@
 
 ## 1. O que o app é — e o que ele não é
 
-- **É:** a página de entrega verificada por pedido. A loja gera um link com
-  assinatura digital ECDSA (marca + CNPJ + rastreio oficial + chave Pix verificada) e
-  compartilha no WhatsApp; o cliente confere o selo de autenticidade antes de
-  pagar. Inclui um verificador de link suspeito (heurística local, sem abrir
+- **É:** a página de entrega verificada por pedido. A loja gera um link com o
+  pedido assinado inteiro (assinatura digital ECDSA; abre em qualquer
+  aparelho) e compartilha no WhatsApp; o cliente confere a assinatura e o
+  fingerprint da chave contra o canal oficial da loja antes de pagar. Inclui um verificador de link suspeito (heurística local, sem abrir
   o link) para quando a mensagem não é da loja.
 - **Não é:** gateway de pagamento, nem rastreio oficial, nem prova judicial.
   Não processa pagamento, não consulta a API dos Correios (a linha do tempo é
   determinística, gerada do código do pedido) e não garante que a loja é
-  idônea — garante que o link foi gerado por quem tem a chave da loja.
+  idônea. A assinatura garante consistência dos dados; a identidade da loja
+  só é afirmada com o fingerprint conferido fora do link (auditoria
+  14/12/2026) — sem isso, o veredito é “assinatura consistente, loja não
+  confirmada” e a chave Pix não é exibida.
 - **Dado sensível que o app toca:** a chave Pix da loja e o nome do cliente.
   A chave Pix é mascarada na página pública; o nome do cliente aparece só na
   página do pedido dele. Nada sai do aparelho.
@@ -34,9 +37,9 @@ A defesa, passo a passo:
 
 | Passo do golpe | Como a verificação derrota |
 | --- | --- |
-| Link falso imita o site dos Correios | O link verdadeiro é o da própria página (mesma origem) + selo de assinatura digital. O golpista pode copiar a aparência, mas não gera assinatura válida sem a chave privada da loja. |
-| Valor ou chave Pix alterados no link | A assinatura cobre valor, chave Pix, rastreio, CNPJ e produto. Dado alterado → selo inválido → a página esconde a chave Pix e mostra o alerta. |
-| Pressa (“pague agora ou perde a entrega”) | A página diz os 3 pontos para conferir antes de pagar (selo, valor, chave) e o verificador explica cada sinal de pressão em linguagem simples. |
+| Link falso imita o site dos Correios | O link verdadeiro é o da própria página (mesma origem) com o pedido assinado. O golpista pode gerar o próprio par de chaves e assinar dados falsos — a assinatura dele também é “consistente”. O que o derrota é a âncora fora do link: o fingerprint SHA-256 da chave conferido contra o publicado no canal oficial da loja; sem conferência, a tela não afirma autenticidade nem mostra a Pix. |
+| Valor, chave Pix ou status alterados no link | A assinatura v3 (JSON canônico) cobre todos os campos exibidos, inclusive status e data de criação. Dado alterado → assinatura inválida → a página esconde a chave Pix e mostra o alerta. Links legados v2 verificam marcados como legados (status/data não cobertos). |
+| Pressa (“pague agora ou perde a entrega”) | A página diz os 3 pontos para conferir antes de pagar (fingerprint conferido, valor, chave) e o verificador explica cada sinal de pressão em linguagem simples. |
 | Link suspeito sem pedido (só a mensagem) | O verificador de link analisa sem abrir: typosquatting, encurtador, TLD de golpe, http, IP, “@”, punycode, palavras de pressão e o valor R$ 67,69. |
 
 ## 3. Ativos (o que precisa ser protegido)
@@ -46,7 +49,7 @@ A defesa, passo a passo:
 | Chave privada da loja (ECDSA P-256) | Cofre no localStorage, SÓ como texto cifrado (AES-GCM, chave derivada da senha por PBKDF2) | Quem tem a chave forja selos válidos para qualquer pedido falso — a defesa inteira cai. O texto cifrado sozinho não basta: sem a senha, a chave não sai do cofre. Por isso a rotação existe no painel e o vazamento é incidente (§9). |
 | Pedidos (cliente, produto, valor, rastreio, chave Pix) | localStorage, só no aparelho | Exposição do dado comercial da loja a quem tiver acesso físico ao aparelho (fora do alcance do app — ver §8). |
 | Código e pipeline (CI/Pages) | GitHub | Código adulterado no build ou no deploy atinge todos os usuários do Pages. |
-| Confiança no selo | Telas, README, link | Selo que valida dado adulterado destrói a confiança — e o programa proíbe afirmar sem verificar. |
+| Confiança no veredito | Telas, README, link | Afirmar autenticidade só pela assinatura do próprio link (que o golpista também produz) destrói a confiança — por isso os dois níveis são separados na tela e no código (`assessOrderSignature`). |
 
 ## 4. Atores de ameaça
 
@@ -65,19 +68,32 @@ A defesa, passo a passo:
 - **Vetor:** golpista altera o valor para R$ 67,69, troca a chave Pix pela dele ou inventa um rastreio — e compartilha o link alterado.
 - **Controles:**
   - Assinatura digital ECDSA P-256 (WebCrypto) sobre a mensagem canônica
-    com 9 campos (`src/lib/orders.ts`: `signedMessage` + `signOrder`); a
-    assinatura cobre id, loja, CNPJ, chave Pix, cliente, produto, valor e
-    rastreio. A chave privada vive no cofre (`src/lib/keyvault.ts`: PBKDF2
-    100.000 iterações + AES-GCM; só o texto cifrado fica no localStorage).
+    v3 — JSON de array, inequívoco, com todos os campos exibidos inclusive
+    status e createdAt (`src/lib/orders.ts`: `signedMessage` + `signOrder`;
+    avançar status re-assina com a chave desbloqueada). Verificação legada
+    v2 só para links antigos, marcada como legada. A chave privada vive no
+    cofre (`src/lib/keyvault.ts`: PBKDF2 600.000 iterações + AES-GCM, senha
+    mínima de 12 caracteres, migração automática do cofre v2 de 100.000 ao
+    desbloquear; só o texto cifrado fica no localStorage).
+  - Âncora de identidade: fingerprint SHA-256 completo da chave pública
+    (`publicKeyFingerprint`), exibido no painel para a loja publicar no
+    canal oficial e conferido pelo cliente na página (comparação do hash
+    inteiro, nunca prefixo). Sem fingerprint conferido não há selo de
+    autenticidade nem chave Pix.
+  - Payload assinado completo no parâmetro `d` do link (schema estrito,
+    teto de tamanho): o link abre no aparelho do cliente sem depender do
+    localStorage da loja.
   - Verificação com a chave pública que veio no link (`src/lib/signing.ts`):
     assinatura ausente, curta, malformada ou de outra chave é falsa
     (fail-closed); nenhum segredo existe no navegador do cliente.
-  - Página pública esconde a chave Pix quando o selo não valida.
+  - Página pública esconde a chave Pix quando a assinatura não valida OU a loja não foi confirmada pelo fingerprint.
   - Sem criptografia inventada: ECDSA P-256 + SHA-256, PBKDF2 e AES-GCM são
     padrões do WebCrypto; a interoperabilidade é testada contra o
     `node:crypto` como oráculo (assinar no Node verifica no app e vice-versa).
-- **Verificação:** `src/lib/__tests__/orders.test.ts` (7 adulterações, chave
-  pública errada, assinatura malformada, pedidos demo pré-assinados),
+- **Verificação:** `src/lib/__tests__/orders.test.ts` (adulterações incl.
+  status/data, chave pública errada, assinatura malformada, pedidos demo
+  legados, atacante com par próprio não confirmado, colisão da
+  canonicalização legada × v3, payload completo no link),
   `src/lib/__tests__/signing.test.ts` (oráculo `node:crypto`),
   `src/lib/__tests__/keyvault.test.ts` (nada em texto claro, senha errada não
   desbloqueia, rotação invalida a antiga), `docs/TESTE-ADVERSARIO.md`.
@@ -202,12 +218,12 @@ não há servidor, conta, banco nem pagamento real.
 
 | Categoria | Achado / controle neste projeto |
 | --------- | ------------------------------- |
-| A01 Broken Access Control | N/A (sem login). A chave privada é o controle de autoria do link — só quem tem a chave (e a senha do cofre) gera selo válido. |
+| A01 Broken Access Control | N/A (sem login). A chave privada é o controle de autoria do link — só quem tem a chave (e a senha do cofre) assina como a loja; identidade confirmada exige fingerprint conferido fora do link. |
 | A02 Security Misconfiguration | CSP restritiva via meta; sem `unsafe-inline`; Actions por SHA; `actions.lock`. |
 | A03 Supply Chain Failures | npm audit + Trivy + Semgrep + CodeQL + dependency review + SBOM + lockfile. |
-| A04 Cryptographic Failures | ECDSA P-256 + SHA-256 (WebCrypto); privada cifrada com AES-GCM e chave derivada por PBKDF2 (100.000 iterações, SHA-256); verificação fail-closed; sem criptografia inventada. |
+| A04 Cryptographic Failures | ECDSA P-256 + SHA-256 (WebCrypto); privada cifrada com AES-GCM e chave derivada por PBKDF2 (600.000 iterações, SHA-256; migração do cofre legado); verificação fail-closed; sem criptografia inventada. |
 | A05 Injection | Zod em toda entrada; React escapa a saída; sem SQL, sem `eval`, sem `innerHTML`. |
-| A06 Insecure Design | Selo cobre todos os campos do pedido; fail-closed em toda verificação. |
+| A06 Insecure Design | Assinatura v3 cobre todos os campos exibidos; identidade só com fingerprint conferido; fail-closed em toda verificação. |
 | A07 Authentication Failures | N/A (sem login). O cofre com senha (PBKDF2 + AES-GCM) e a rotação da chave são o controle de credencial da loja. |
 | A08 Software/Data Integrity | SBOM + lockfile + SHA pins; pedido corrompido no localStorage é ignorado. |
 | A09 Logging Failures | Sem log de segredo ou dado pessoal; monitoramento de uptime horário. |

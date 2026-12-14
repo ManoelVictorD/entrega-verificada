@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import {
-  canTransition, formatBrl, newOrderId, nextStatus, orderSchema, publicKeyParam,
-  signOrder, verifyOrderSignature, whatsappMessage, type Order, type StoredOrder,
+  assessOrderSignature, canTransition, decodeOrderPayload, encodeOrderPayload, formatBrl,
+  legacySignedMessage, newOrderId, nextStatus, orderSchema, publicKeyParam, signedMessage,
+  signOrder, verifyLinkHash, verifyOrderSignature, whatsappMessage, type Order, type StoredOrder,
 } from '../orders';
-import { exportPublicKey, generateKeyPair } from '../signing';
+import { exportPublicKey, generateKeyPair, publicKeyFingerprint, signMessage } from '../signing';
 
 function baseOrder(overrides: Partial<Order> = {}): Order {
   return {
@@ -46,6 +47,8 @@ describe('assinatura ECDSA do pedido', () => {
       { product: 'Taxa de entrega' },
       { customerName: 'Vítima' },
       { id: 'ev-20261210-zzzz' },
+      { status: 'entregue' }, // status assinado (v3): adulterar quebra
+      { createdAt: '2026-12-11T10:00:00.000Z' },
     ];
     for (const change of tampered) {
       expect(await verifyOrderSignature(pub, { ...order, ...change }, sig)).toBe(false);
@@ -94,6 +97,77 @@ describe('assinatura ECDSA do pedido', () => {
       // Adulterar o valor quebra o selo demo (o golpe da "taxa").
       expect(await verifyOrderSignature(demo.pub, { ...demo, valueCents: 6769 }, demo.sig)).toBe(false);
     }
+  });
+});
+
+describe('âncora de identidade e payload do link (auditoria 14/12)', () => {
+  it('atacante com par próprio assina dados da loja vítima: consistente, mas loja NÃO confirmada', async () => {
+    const loja = await generateKeyPair();
+    const atacante = await generateKeyPair();
+    const order = baseOrder();
+    // O golpista assina nome/CNPJ/Pix da vítima com a chave DELE.
+    const sigAtacante = await signOrder(atacante.privateKey, order);
+    const pubAtacante = publicKeyParam(await exportPublicKey(atacante.publicKey));
+    const fpLoja = await publicKeyFingerprint(await exportPublicKey(loja.publicKey));
+
+    const semConferencia = await assessOrderSignature(pubAtacante, order, sigAtacante);
+    expect(semConferencia.valid).toBe(true); // consistência apenas
+    expect(semConferencia.identityConfirmed).toBe(false);
+    expect(semConferencia.fingerprint).not.toBe(fpLoja);
+
+    // Conferindo contra o fingerprint oficial da loja: continua NÃO confirmada.
+    const conferido = await assessOrderSignature(pubAtacante, order, sigAtacante, fpLoja);
+    expect(conferido.identityConfirmed).toBe(false);
+
+    // A loja de verdade, com o fingerprint dela conferido: confirmada.
+    const sigLoja = await signOrder(loja.privateKey, order);
+    const pubLoja = publicKeyParam(await exportPublicKey(loja.publicKey));
+    const ok = await assessOrderSignature(pubLoja, order, sigLoja, fpLoja.toLowerCase());
+    expect(ok.valid).toBe(true);
+    expect(ok.identityConfirmed).toBe(true);
+    // Prefixo do fingerprint não confirma (comparação do hash inteiro).
+    const prefixo = await assessOrderSignature(pubLoja, order, sigLoja, fpLoja.slice(0, 19));
+    expect(prefixo.identityConfirmed).toBe(false);
+  });
+
+  it('canonicalização v3 não colide onde o join legado colidia', () => {
+    const a = baseOrder({ customerName: 'Ana|Kit', product: 'caderno' });
+    const b = baseOrder({ customerName: 'Ana', product: 'Kit|caderno' });
+    expect(legacySignedMessage(a)).toBe(legacySignedMessage(b)); // a colisão antiga
+    expect(signedMessage(a)).not.toBe(signedMessage(b)); // JSON canônico separa
+  });
+
+  it('link antigo (v2) verifica como legado: status fora da assinatura é sinalizado', async () => {
+    const kp = await generateKeyPair();
+    const order = baseOrder();
+    const sigLegada = await signMessage(kp.privateKey, legacySignedMessage(order));
+    const pub = publicKeyParam(await exportPublicKey(kp.publicKey));
+    const r = await assessOrderSignature(pub, { ...order, status: 'entregue' }, sigLegada);
+    expect(r.valid).toBe(true);
+    expect(r.legacy).toBe(true);
+  });
+
+  it('payload completo viaja no link e abre sem o armazenamento da loja', async () => {
+    const kp = await generateKeyPair();
+    const order = baseOrder();
+    const stored: StoredOrder = {
+      ...order,
+      sig: await signOrder(kp.privateKey, order),
+      pub: publicKeyParam(await exportPublicKey(kp.publicKey)),
+    };
+    const hash = verifyLinkHash(stored);
+    expect(hash.startsWith('#/verificar?d=')).toBe(true);
+    const decoded = decodeOrderPayload(encodeOrderPayload(stored));
+    expect(decoded).toEqual(stored);
+    expect(await verifyOrderSignature(decoded!.pub, decoded!, decoded!.sig)).toBe(true);
+    // Payload adulterado (valor trocado) não verifica.
+    const adulterado = decodeOrderPayload(encodeOrderPayload({ ...stored, valueCents: 6769 }));
+    expect(await verifyOrderSignature(adulterado!.pub, adulterado!, adulterado!.sig)).toBe(false);
+    // Lixo, excesso e campo extra são recusados (fail-closed).
+    expect(decodeOrderPayload('não-é-payload!')).toBeNull();
+    expect(decodeOrderPayload('A'.repeat(5000))).toBeNull();
+    const comExtra = Buffer.from(JSON.stringify({ ...stored, admin: true })).toString('base64url');
+    expect(decodeOrderPayload(comExtra)).toBeNull();
   });
 });
 

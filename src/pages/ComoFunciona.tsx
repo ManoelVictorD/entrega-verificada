@@ -28,7 +28,7 @@ export default function ComoFunciona() {
       </Card>
 
       <Card>
-        <SectionTitle>A defesa — o selo de autenticidade</SectionTitle>
+        <SectionTitle>A defesa — assinatura + fingerprint da loja</SectionTitle>
         <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-ink-soft">
           <li>
             <strong className="text-ink">A loja cria o pedido</strong> com marca, CNPJ,
@@ -38,28 +38,33 @@ export default function ComoFunciona() {
           <li>
             <strong className="text-ink">O app assina o pedido</strong> com a chave privada
             da loja (assinatura digital ECDSA, guardada no cofre com senha) e gera o link com
-            a assinatura e a chave pública. O link é o da própria página — a loja não
-            precisa de domínio novo.
+            o pedido assinado inteiro — abre em qualquer aparelho. A loja publica o
+            fingerprint (impressão digital) da chave dela num canal oficial: site, perfil
+            oficial ou nota.
           </li>
           <li>
             <strong className="text-ink">A loja compartilha o link no WhatsApp</strong> com
             a mensagem pronta.
           </li>
           <li>
-            <strong className="text-ink">O cliente abre o link e vê o selo</strong>: o app
-            verifica a assinatura com a chave pública que veio no link. Se qualquer dado foi alterado
-            (valor, chave Pix, rastreio), a assinatura não bate e o selo some — e a página
-            avisa para não pagar.
+            <strong className="text-ink">O cliente abre o link</strong>: o app verifica a
+            assinatura. Se qualquer dado foi alterado (valor, chave Pix, rastreio, status), a
+            assinatura não bate e a página avisa para não pagar. Assinatura que bate prova
+            que os dados não foram alterados — mas ainda não prova que quem assinou é a
+            loja.
           </li>
           <li>
-            <strong className="text-ink">O cliente confere os 3 pontos</strong> antes de
-            pagar: selo válido, valor combinado e chave Pix conhecida.
+            <strong className="text-ink">O cliente confere o fingerprint</strong> da chave do
+            link com o publicado no canal oficial da loja. Só quando os dois são iguais a
+            página confirma a loja e mostra a chave Pix. Sem essa conferência, o veredito é
+            “assinatura consistente, loja não confirmada”.
           </li>
         </ol>
         <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-          Por que o golpista não falsifica o selo? Porque ele não tem a chave secreta da loja.
-          Ele pode copiar a aparência da página, mas não consegue gerar uma assinatura válida
-          para os dados que ele inventou — a matemática não fecha.
+          O golpista pode gerar a chave dele e assinar um pedido falso com o nome da loja —
+          a assinatura dele também “bate”. O que ele não consegue é fazer o fingerprint da
+          chave dele ser igual ao fingerprint que a loja de verdade publicou no canal
+          oficial dela. É essa comparação, fora do link, que separa a loja do golpe.
         </p>
       </Card>
 
@@ -79,9 +84,11 @@ export default function ComoFunciona() {
         <SectionTitle>Limites honestos — o que este app não faz</SectionTitle>
         <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-ink-soft">
           <li>
-            <strong className="text-ink">É uma demonstração local:</strong> os pedidos e a
-            chave vivem no navegador da loja (localStorage). Em produção, a chave tem que
-            viver no servidor e os pedidos, num banco — nunca no navegador do cliente.
+            <strong className="text-ink">É uma demonstração local:</strong> a chave da loja
+            vive cifrada no navegador dela e o pedido assinado viaja no link. Em produção, a
+            chave tem que viver no servidor. E a confirmação da loja depende de a loja
+            publicar o fingerprint num canal oficial e de o cliente conferir — sem isso, a
+            página só afirma consistência, nunca autenticidade.
           </li>
           <li>
             <strong className="text-ink">O rastreio é simulado:</strong> a linha do tempo é
@@ -104,7 +111,7 @@ export default function ComoFunciona() {
         <SectionTitle>Para a loja — o que muda no dia a dia</SectionTitle>
         <p className="text-sm leading-relaxed text-ink-soft">
           Nada muda no fluxo: a loja continua avisando o cliente no WhatsApp, só que agora com
-          um link que prova que é ela. O cliente que já desconfiava de link passa a ter onde
+          um link assinado e um fingerprint publicado para o cliente conferir que é ela. O cliente que já desconfiava de link passa a ter onde
           conferir — e a loja honesta passa a ter como provar que é real, sem pagar nada por
           isso.
         </p>

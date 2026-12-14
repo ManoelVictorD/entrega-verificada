@@ -2,9 +2,10 @@
 import { useState } from 'react';
 import { seedDemoOrders } from '../lib/store';
 import {
-  canTransition, formatBrl, formatDatePt, nextStatus, whatsappMessage,
-  STATUS_LABELS, type StoredOrder,
+  canTransition, encodeOrderPayload, formatBrl, formatDatePt, nextStatus, publicKeyParam,
+  signOrder, verifyLinkHash, whatsappMessage, STATUS_LABELS, type StoredOrder,
 } from '../lib/orders';
+import { getUnlockedPrivateKey, getUnlockedPublicKey } from '../lib/keyvault';
 import { formatCnpj } from '../lib/cnpj';
 import { maskPixKey } from '../lib/pix';
 import { Card, SectionTitle, ghostBtn, primaryBtn } from '../components/ui';
@@ -14,7 +15,7 @@ import type { StoreProfile } from '../lib/store';
 
 function verifyUrl(order: StoredOrder): string {
   const base = `${window.location.origin}${window.location.pathname}`;
-  return `${base}#/verificar?pid=${encodeURIComponent(order.id)}&sig=${encodeURIComponent(order.sig)}&pub=${encodeURIComponent(order.pub)}`;
+  return `${base}${verifyLinkHash(order)}`;
 }
 
 export default function Painel({
@@ -41,10 +42,27 @@ export default function Painel({
     }
   }
 
-  function advance(order: StoredOrder) {
+  const [advanceError, setAdvanceError] = useState('');
+
+  // O status faz parte da mensagem assinada (v3): avançar exige re-assinar
+  // com a chave da loja desbloqueada — status adulterado sem a chave quebra
+  // a assinatura na página do cliente (auditoria 14/12).
+  async function advance(order: StoredOrder) {
     const next = nextStatus(order.status);
     if (!next) return;
-    onChange(orders.map((o) => (o.id === order.id ? { ...o, status: next } : o)));
+    const privateKey = getUnlockedPrivateKey();
+    const publicKey = getUnlockedPublicKey();
+    if (!privateKey || !publicKey || publicKeyParam(publicKey) !== order.pub) {
+      setAdvanceError(
+        'Para avançar o status é preciso desbloquear o cofre da loja que assinou este pedido: ' +
+          'o novo status é re-assinado, e sem a chave o link do cliente quebraria.',
+      );
+      return;
+    }
+    setAdvanceError('');
+    const updated: StoredOrder = { ...order, status: next };
+    updated.sig = await signOrder(privateKey, updated);
+    onChange(orders.map((o) => (o.id === order.id ? updated : o)));
   }
 
   function remove(order: StoredOrder) {
@@ -63,9 +81,9 @@ export default function Painel({
       <div>
         <h1 className="font-display text-3xl font-bold text-seal-900">Painel da loja</h1>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Crie o pedido, gere o link com o selo de autenticidade e compartilhe no WhatsApp.
-          O cliente abre o link e confere — marca, CNPJ, rastreio e chave Pix — antes de pagar
-          qualquer coisa.
+          Crie o pedido, gere o link assinado e compartilhe no WhatsApp. O cliente abre o
+          link em qualquer aparelho e confere — marca, CNPJ, rastreio e chave Pix — e confirma
+          a identidade da loja pelo fingerprint publicado no canal oficial, antes de pagar.
         </p>
       </div>
 
@@ -124,6 +142,11 @@ export default function Painel({
             Restaurar demonstração
           </button>
         </div>
+        {advanceError ? (
+          <p className="mb-3 text-sm font-semibold text-alert-700" role="alert">
+            {advanceError}
+          </p>
+        ) : null}
         {orders.length === 0 ? (
           <Card>
             <p className="text-sm text-ink-soft">
@@ -167,7 +190,7 @@ export default function Painel({
                     <div className="mt-4 flex flex-wrap gap-2">
                       <a
                         className={primaryBtn}
-                        href={routeHref({ name: 'verificar', pid: order.id, sig: order.sig, pub: order.pub })}
+                        href={routeHref({ name: 'verificar', pid: order.id, sig: order.sig, pub: order.pub, d: encodeOrderPayload(order) })}
                       >
                         Ver página do cliente
                       </a>
@@ -182,7 +205,7 @@ export default function Painel({
                         {copied === `zap-${order.id}` ? 'Mensagem copiada!' : 'Copiar mensagem do WhatsApp'}
                       </button>
                       {next && canTransition(order.status, next) ? (
-                        <button type="button" className={ghostBtn} onClick={() => advance(order)}>
+                        <button type="button" className={ghostBtn} onClick={() => void advance(order)}>
                           Avançar: {STATUS_LABELS[next]}
                         </button>
                       ) : null}

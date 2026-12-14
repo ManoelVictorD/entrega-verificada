@@ -1,43 +1,65 @@
 // Verificar.tsx — a página pública de verificação do pedido (o que o cliente vê).
 //
-// O cliente abre o link do WhatsApp e confere, nesta ordem: o selo (a
-// assinatura ECDSA bate com a chave pública do link?), a loja (nome + CNPJ),
-// o rastreio oficial e a chave Pix verificada (mascarada). Se a assinatura
-// não bater, a página
-// mostra o ALERTA em vez do selo — e diz exatamente o que fazer.
+// DOIS NÍVEIS, SEM CONFUNDIR (auditoria 14/12):
+// 1) Assinatura consistente: os dados do link batem com a assinatura feita
+//    pela chave privada correspondente à pública do próprio link. Prova
+//    que nada foi alterado depois de assinado — NÃO prova que quem
+//    assinou é a loja (golpista gera o próprio par e assina dados falsos).
+// 2) Loja confirmada: além disso, o cliente confere o fingerprint SHA-256
+//    da chave com o publicado num canal oficial da loja. Só então a tela
+//    mostra o selo de autenticidade e libera a chave Pix. Sem essa
+//    conferência, o veredito é "assinatura consistente, loja não
+//    confirmada" e a Pix fica escondida.
+// O pedido viaja inteiro no payload `d` do link (abre em qualquer
+// aparelho); links antigos pid/sig/pub buscam o pedido local (legado).
 import { useEffect, useMemo, useState } from 'react';
 import { loadOrders } from '../lib/store';
-import { formatBrl, formatDatePt, formatDateTimePt, verifyOrderSignature, STATUS_INDEX, STATUS_LABELS } from '../lib/orders';
+import {
+  assessOrderSignature, decodeOrderPayload, formatBrl, formatDatePt, formatDateTimePt,
+  STATUS_INDEX, STATUS_LABELS, type OrderAssessment,
+} from '../lib/orders';
+import { fingerprintsMatch } from '../lib/signing';
 import { formatCnpj } from '../lib/cnpj';
 import { maskPixKey, pixKeyType, pixKeyTypeLabel } from '../lib/pix';
 import { officialTrackingUrl, trackingTimeline } from '../lib/tracking';
-import { Card, Seal, SectionTitle } from '../components/ui';
+import { Card, Seal, SectionTitle, inputClass } from '../components/ui';
 
-export default function Verificar({ pid, sig, pub }: { pid: string; sig: string; pub: string }) {
-  // O pedido é dado local (localStorage, síncrono); a verificação é
-  // assíncrona (WebCrypto) e usa SÓ a chave pública do link: nenhum segredo
-  // existe no navegador do cliente (ECDSA, ver signing.ts).
-  const order = useMemo(() => loadOrders().find((o) => o.id === pid), [pid]);
-  const [valid, setValid] = useState<boolean | null>(null);
+export default function Verificar({
+  pid, sig, pub, d,
+}: {
+  pid: string;
+  sig: string;
+  pub: string;
+  d: string;
+}) {
+  const fromPayload = useMemo(() => (d ? decodeOrderPayload(d) : null), [d]);
+  const order = useMemo(
+    () => fromPayload ?? loadOrders().find((o) => o.id === pid) ?? null,
+    [fromPayload, pid],
+  );
+  const effSig = fromPayload ? fromPayload.sig : sig;
+  const effPub = fromPayload ? fromPayload.pub : pub;
+  const [assessment, setAssessment] = useState<OrderAssessment | null>(null);
+  const [expectedFingerprint, setExpectedFingerprint] = useState('');
 
   useEffect(() => {
     if (!order) return;
     let cancelled = false;
-    void verifyOrderSignature(pub, order, sig).then((ok) => {
-      if (!cancelled) setValid(ok);
+    void assessOrderSignature(effPub, order, effSig).then((result) => {
+      if (!cancelled) setAssessment(result);
     });
     return () => {
       cancelled = true;
     };
-  }, [order, sig, pub]);
+  }, [order, effSig, effPub]);
 
-  if (!pid || !sig || !pub) {
+  if (!d && (!pid || !sig || !pub)) {
     return (
       <Card>
         <h1 className="font-display text-2xl font-bold text-seal-900">Link incompleto</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          Este link não tem o código do pedido nem a assinatura de verificação. Peça à loja o
-          link completo da página de entrega verificada — o link certo sempre vem com o selo.
+          Este link não traz o pedido assinado. Peça à loja o link completo da página de
+          entrega verificada.
         </p>
         <p className="mt-3">
           <a className="font-semibold text-seal-800 underline" href="#/link">
@@ -53,10 +75,9 @@ export default function Verificar({ pid, sig, pub }: { pid: string; sig: string;
       <Card>
         <h1 className="font-display text-2xl font-bold text-alert-700">Pedido não encontrado</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          Não encontramos o pedido <strong>{pid}</strong> neste aparelho. Na demonstração, os
-          pedidos ficam guardados no navegador da loja — por isso o link só abre no aparelho
-          onde o pedido foi criado. Na versão com servidor, a consulta é feita no banco da
-          loja e o link abre em qualquer aparelho.
+          {d
+            ? 'O pedido deste link está fora do formato esperado e não pôde ser lido. Não pague nada por este link.'
+            : `Não encontramos o pedido ${pid} neste aparelho. Links antigos só abrem onde o pedido foi criado; peça à loja um link novo, que leva o pedido assinado inteiro e abre em qualquer aparelho.`}
         </p>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
           Se você recebeu este link por mensagem e não conhece a loja, não pague nada: confira
@@ -66,7 +87,7 @@ export default function Verificar({ pid, sig, pub }: { pid: string; sig: string;
     );
   }
 
-  if (valid === null) {
+  if (assessment === null) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-10 text-center">
         <p className="text-sm text-ink-soft">Verificando a assinatura do pedido…</p>
@@ -74,27 +95,76 @@ export default function Verificar({ pid, sig, pub }: { pid: string; sig: string;
     );
   }
 
+  const valid = assessment.valid;
+  const identityConfirmed =
+    valid && fingerprintsMatch(expectedFingerprint, assessment.fingerprint);
+
   const timeline = trackingTimeline(order.trackingCode, order.createdAt, STATUS_INDEX[order.status]);
 
   return (
     <div className="space-y-6">
-      {valid ? (
+      {valid && identityConfirmed ? (
         <Card className="border-2 border-seal-800">
           <div className="flex flex-wrap items-center gap-5">
             <Seal size="lg" label="VERIFICADO" />
             <div className="min-w-0 flex-1">
               <p className="stamp inline-block px-3 py-1 text-sm font-bold tracking-widest text-seal-800 uppercase">
-                Selo de autenticidade válido
+                Loja confirmada pelo fingerprint
               </p>
               <h1 className="font-display mt-2 text-2xl leading-tight font-bold text-seal-900">
                 Este pedido é da {order.storeName} — conferido.
               </h1>
               <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                A assinatura digital da loja confere com os dados abaixo. Se qualquer dado
-                tivesse sido alterado, este selo não apareceria.
+                A assinatura confere com os dados abaixo e o fingerprint da chave é o mesmo
+                publicado no canal oficial da loja. Se qualquer dado tivesse sido alterado, a
+                assinatura não conferiria.
               </p>
             </div>
           </div>
+        </Card>
+      ) : valid ? (
+        <Card className="border-2 border-gold-600">
+          <p className="stamp inline-block px-3 py-1 text-sm font-bold tracking-widest text-gold-700 uppercase">
+            Assinatura consistente, loja não confirmada
+          </p>
+          <h1 className="font-display mt-2 text-2xl leading-tight font-bold text-seal-900">
+            Os dados não foram alterados depois de assinados — mas ainda não sabemos se quem
+            assinou é a {order.storeName}.
+          </h1>
+          <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+            Qualquer pessoa pode gerar uma chave própria e assinar um pedido com o nome de
+            outra loja. Para confirmar a loja, confira o fingerprint abaixo com o publicado
+            num canal oficial dela (site, perfil oficial ou nota do pedido) — sem vir deste
+            link. <strong>Não pague antes dessa conferência.</strong>
+          </p>
+          <p className="mt-3 text-sm">
+            Fingerprint da chave deste link:{' '}
+            <span className="font-mono font-bold break-all">{assessment.fingerprint}</span>
+          </p>
+          <label className="mt-3 block max-w-xl">
+            <span className="block text-sm font-semibold">
+              Cole aqui o fingerprint publicado no canal oficial da loja
+            </span>
+            <input
+              className={`${inputClass} mt-1 font-mono`}
+              value={expectedFingerprint}
+              onChange={(e) => setExpectedFingerprint(e.target.value)}
+              placeholder="Ex.: A1B2 C3D4 … (o fingerprint inteiro)"
+              autoComplete="off"
+            />
+          </label>
+          {expectedFingerprint.trim() ? (
+            <p className="mt-2 text-sm font-semibold text-alert-700" role="alert">
+              O fingerprint colado não é o desta chave (ou está incompleto). Não pague por
+              este link: fale com a loja por outro canal.
+            </p>
+          ) : null}
+          {assessment.legacy ? (
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              Link antigo: o status e a data de criação exibidos abaixo não estão cobertos
+              pela assinatura. Peça à loja um link novo.
+            </p>
+          ) : null}
         </Card>
       ) : (
         <Card className="border-2 border-alert-700 bg-alert-50">
@@ -197,10 +267,10 @@ export default function Verificar({ pid, sig, pub }: { pid: string; sig: string;
       </Card>
 
       <Card>
-        <SectionTitle hint="A chave é mostrada mascarada: o suficiente para você reconhecer a sua, sem expor a chave inteira.">
-          Pagamento — chave Pix verificada
+        <SectionTitle hint="A chave é mostrada mascarada, e só depois de a loja ser confirmada pelo fingerprint.">
+          Pagamento — chave Pix
         </SectionTitle>
-        {valid ? (
+        {identityConfirmed ? (
           <>
             <p className="text-sm">
               <span className="font-semibold">Chave Pix ({pixKeyTypeLabel(pixKeyType(order.storePixKey))}):</span>{' '}
@@ -209,14 +279,16 @@ export default function Verificar({ pid, sig, pub }: { pid: string; sig: string;
               </span>
             </p>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              Pague <strong>{formatBrl(order.valueCents)}</strong> somente para esta chave e
-              somente se o selo acima estiver válido. A loja nunca cobra taxa extra de entrega
-              por Pix — se alguém pedir outro valor ou outra chave, é golpe.
+              Pague <strong>{formatBrl(order.valueCents)}</strong> somente para esta chave.
+              A loja nunca cobra taxa extra de entrega por Pix — se alguém pedir outro valor
+              ou outra chave, é golpe.
             </p>
           </>
         ) : (
           <p className="text-sm leading-relaxed text-ink">
-            A chave Pix não é exibida porque o selo não validou. Não pague nada por este link.
+            {valid
+              ? 'A chave Pix só aparece depois de você confirmar a loja pelo fingerprint publicado no canal oficial dela. Não pague nada antes disso.'
+              : 'A chave Pix não é exibida porque a assinatura não conferiu. Não pague nada por este link.'}
           </p>
         )}
       </Card>
@@ -224,13 +296,14 @@ export default function Verificar({ pid, sig, pub }: { pid: string; sig: string;
       <Card>
         <h2 className="text-base font-bold text-seal-900">Antes de pagar, confira os 3 pontos</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-ink-soft">
-          <li>O selo de autenticidade está válido nesta página?</li>
+          <li>Você conferiu o fingerprint da chave com o publicado no canal oficial da loja e a página confirmou a loja?</li>
           <li>O valor é o que você combinou com a loja ({formatBrl(order.valueCents)})?</li>
           <li>A chave Pix é a que a loja te passou por outro canal?</li>
         </ol>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          Se qualquer resposta for “não”, pare e fale com a loja. O selo desta página é a
-          prova — sem ele, não há pagamento.
+          Se qualquer resposta for “não”, pare e fale com a loja por outro canal. Assinatura
+          consistente sem fingerprint conferido não é prova de que o pedido é da loja — sem a
+          confirmação, não há pagamento.
         </p>
       </Card>
     </div>

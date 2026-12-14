@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { saveStoreProfile, type StoreProfile } from '../lib/store';
 import { getUnlockedPrivateKey, getUnlockedPublicKey, isVaultUnlocked, vaultExists } from '../lib/keyvault';
 import {
-  newOrderId, orderSchema, publicKeyParam, signOrder, whatsappMessage,
+  encodeOrderPayload, newOrderId, orderSchema, publicKeyParam, signOrder, verifyLinkHash, whatsappMessage,
   type Order, type StoredOrder,
 } from '../lib/orders';
 import { isValidCnpj } from '../lib/cnpj';
@@ -108,7 +108,7 @@ export default function CriarPedido({
   }
 
   const createdUrl = created
-    ? `${window.location.origin}${window.location.pathname}#/verificar?pid=${encodeURIComponent(created.id)}&sig=${encodeURIComponent(created.sig)}&pub=${encodeURIComponent(created.pub)}`
+    ? `${window.location.origin}${window.location.pathname}${verifyLinkHash(created)}`
     : '';
   const pixType = storePixKey.trim() ? pixKeyType(storePixKey) : null;
 
@@ -213,14 +213,15 @@ export default function CriarPedido({
             <button type="button" className={ghostBtn} onClick={() => copy(whatsappMessage(created, createdUrl), 'zap')}>
               {copied === 'zap' ? 'Mensagem copiada!' : 'Copiar mensagem do WhatsApp'}
             </button>
-            <a className={ghostBtn} href={routeHref({ name: 'verificar', pid: created.id, sig: created.sig, pub: created.pub })}>
+            <a className={ghostBtn} href={routeHref({ name: 'verificar', pid: created.id, sig: created.sig, pub: created.pub, d: encodeOrderPayload(created) })}>
               Abrir página do cliente
             </a>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-ink-soft">
-            O link leva a página de verificação com o selo de autenticidade. Se alguém alterar
-            qualquer dado do pedido, o selo some — é assim que o cliente sabe que o link é da
-            loja de verdade.
+            O link leva o pedido assinado inteiro e abre em qualquer aparelho. Se alguém
+            alterar qualquer dado, a assinatura quebra. Para o cliente confirmar que é a sua
+            loja (e não um golpista com chave própria), publique o fingerprint da chave no
+            canal oficial da loja — é ele que o cliente confere na página antes de pagar.
           </p>
         </Card>
       ) : null}

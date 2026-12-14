@@ -6,7 +6,7 @@
     "react-dom": "19.2.1",
     "zod": "^4.6.7"
   },
-  "description": "Página de entrega verificada por pedido: a loja gera um link com assinatura HMAC (marca + CNPJ + rastreio oficial + chave Pix verificada) e o cliente confere a autenticidade antes de pagar. Verificador de link suspeito incluído. Tudo local, em pt-BR.",
+  "description": "Página de entrega verificada por pedido: link com pedido assinado (ECDSA) que abre em qualquer aparelho, fingerprint da chave da loja conferível no canal oficial, rastreio e chave Pix só após confirmar a loja. Verificador de link suspeito incluído. Tudo local, em pt-BR.",
   "devDependencies": {
     "@eslint/js": "9.39.2",
     "@tailwindcss/vite": "4.1.17",

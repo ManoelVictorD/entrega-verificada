@@ -1,16 +1,24 @@
-// orders.ts — o pedido e a assinatura digital que prova a autenticidade.
+// orders.ts — o pedido assinado que viaja INTEIRO no link.
 //
-// COMO O GOLPE É DERROTADO: a loja assina o pedido com a chave PRIVADA dela
-// (guardada no cofre com senha, ver keyvault.ts) e o link carrega a
-// assinatura + a chave PÚBLICA. O cliente abre o link e o app verifica a
-// assinatura com a chave pública: se qualquer dado foi alterado (valor,
-// chave Pix, rastreio), a assinatura não bate e o selo some. O golpista não
-// tem a chave privada da loja — então não consegue forjar um selo válido,
-// mesmo clonando a aparência da página. E a verificação não precisa de
-// nenhum segredo: a chave pública não é segredo. Ver THREAT-MODEL §2.
+// O QUE A ASSINATURA PROVA — E O QUE NÃO PROVA (auditoria 14/12): a loja
+// assina o pedido com a chave PRIVADA dela (cofre com senha, keyvault.ts)
+// e o link carrega o payload completo + assinatura + chave PÚBLICA, então
+// abre em qualquer aparelho, sem servidor. Verificar com a pública do
+// próprio link prova CONSISTÊNCIA: os dados não foram alterados depois de
+// assinados por quem tem a privada correspondente. NÃO prova sozinho que
+// quem assinou é a loja: um golpista gera o próprio par de chaves e
+// assina dados falsos com nome/CNPJ de outra loja. A identidade só fecha
+// com a âncora fora do link: o fingerprint SHA-256 da chave pública
+// (signing.ts) publicado num canal oficial da loja e conferido pelo
+// cliente na tela. Sem fingerprint conferido, a tela diz "assinatura
+// consistente, loja não confirmada" — nunca "autenticidade da loja".
+// Ver THREAT-MODEL §2.
 
 import { z } from 'zod';
-import { decodePublicKey, encodePublicKey, importPublicKey, signMessage, verifyMessage, type PublicKeyParts } from './signing';
+import {
+  base64urlToBytes, bytesToBase64url, decodePublicKey, encodePublicKey, fingerprintsMatch,
+  importPublicKey, publicKeyFingerprint, signMessage, verifyMessage, type PublicKeyParts,
+} from './signing';
 import { isValidCnpj } from './cnpj';
 import { isValidPixKey } from './pix';
 import { isValidTrackingCode, normalizeTrackingCode } from './tracking';
@@ -70,8 +78,38 @@ export const storedOrderSchema = orderSchema.extend({
 
 export type StoredOrder = z.infer<typeof storedOrderSchema>;
 
-/** Mensagem canônica assinada: qualquer mudança em um campo quebra o selo. */
+/**
+ * Mensagem canônica assinada (v3): JSON de um array com TODOS os campos
+ * exibidos — inclusive `status` e `createdAt` (auditoria 14/12: antes
+ * ficavam fora e adulterar o status não quebrava o selo). JSON de array é
+ * inequívoco: cada campo é delimitado e escapado pela própria sintaxe,
+ * sem a ambiguidade do `join('|')` legado (cliente "a|b" + produto "c"
+ * colidia com cliente "a" + produto "b|c"). Qualquer mudança em qualquer
+ * campo quebra a assinatura; avançar o status exige re-assinar (Painel).
+ */
 export function signedMessage(order: Order): string {
+  return JSON.stringify([
+    'entrega-verificada:v3',
+    order.id,
+    order.storeName.trim(),
+    order.storeCnpj.replace(/\D/g, ''),
+    order.storePixKey.trim(),
+    order.customerName.trim(),
+    order.product.trim(),
+    order.valueCents,
+    normalizeTrackingCode(order.trackingCode),
+    order.status,
+    order.createdAt,
+  ]);
+}
+
+/**
+ * Mensagem legada (v2, `join('|')`, sem status/createdAt) — SÓ para
+ * verificar links/pedidos antigos já compartilhados. Nunca assina nada
+ * novo. Quem verifica pela v2 é marcado como legado na tela: status e
+ * data de criação desse pedido NÃO estão cobertos pela assinatura.
+ */
+export function legacySignedMessage(order: Order): string {
   return [
     'entrega-verificada:v2',
     order.id,
@@ -90,17 +128,93 @@ export async function signOrder(privateKey: CryptoKey, order: Order): Promise<st
   return signMessage(privateKey, signedMessage(order));
 }
 
+export interface OrderAssessment {
+  /** Assinatura confere com a chave pública do link (consistência). */
+  valid: boolean;
+  /** Verificou pela mensagem legada v2 (status/createdAt NÃO assinados). */
+  legacy: boolean;
+  /** Fingerprint SHA-256 completo da chave pública do link ('' se inválida). */
+  fingerprint: string;
+  /**
+   * Identidade da loja confirmada: assinatura válida E fingerprint
+   * esperado (do canal oficial da loja) igual ao da chave do link.
+   * Sem fingerprint esperado conferido é sempre falso — assinatura
+   * consistente não é autenticidade da loja.
+   */
+  identityConfirmed: boolean;
+}
+
 /**
- * Verifica a assinatura de um pedido com a chave pública do link.
+ * Avalia o pedido: consistência da assinatura (v3, com fallback legado
+ * v2 para links antigos) + âncora de identidade por fingerprint.
+ * Fail-closed: chave/assinatura inválida => tudo falso.
+ */
+export async function assessOrderSignature(
+  pubParam: string,
+  order: Order,
+  signature: string,
+  expectedFingerprint = '',
+): Promise<OrderAssessment> {
+  const parts = decodePublicKey(pubParam);
+  if (!parts) return { valid: false, legacy: false, fingerprint: '', identityConfirmed: false };
+  const fingerprint = await publicKeyFingerprint(parts);
+  const publicKey = await importPublicKey(parts);
+  if (!publicKey) return { valid: false, legacy: false, fingerprint, identityConfirmed: false };
+  const validV3 = await verifyMessage(publicKey, signature, signedMessage(order));
+  const legacy = !validV3 && (await verifyMessage(publicKey, signature, legacySignedMessage(order)));
+  const valid = validV3 || legacy;
+  return {
+    valid,
+    legacy,
+    fingerprint,
+    identityConfirmed: valid && fingerprintsMatch(expectedFingerprint, fingerprint),
+  };
+}
+
+/**
+ * Verifica só a consistência da assinatura com a chave pública do link.
  * Devolve falso para chave pública inválida, assinatura ausente, curta ou
- * diferente — nunca "verdadeiro por falta de dado" (fail-closed, OWASP A10:2025).
+ * diferente — nunca "verdadeiro por falta de dado" (fail-closed).
+ * ATENÇÃO: verdadeiro aqui NÃO é autenticidade da loja (ver
+ * assessOrderSignature + fingerprint).
  */
 export async function verifyOrderSignature(pubParam: string, order: Order, signature: string): Promise<boolean> {
-  const parts = decodePublicKey(pubParam);
-  if (!parts) return false;
-  const publicKey = await importPublicKey(parts);
-  if (!publicKey) return false;
-  return verifyMessage(publicKey, signature, signedMessage(order));
+  return (await assessOrderSignature(pubParam, order, signature)).valid;
+}
+
+/** Teto do payload do link (pedido completo em base64url). */
+export const MAX_ORDER_PAYLOAD_CHARS = 4096;
+
+/**
+ * Codifica o pedido COMPLETO (dados + sig + pub) para o parâmetro `d` do
+ * link: é o que faz o link abrir no aparelho do cliente, sem depender do
+ * localStorage da loja (auditoria 14/12). Nada aqui é segredo — a
+ * integridade vem da assinatura, a identidade do fingerprint conferido.
+ */
+export function encodeOrderPayload(order: StoredOrder): string {
+  return bytesToBase64url(new TextEncoder().encode(JSON.stringify(order)));
+}
+
+/**
+ * Decodifica e valida (schema estrito) o payload `d` do link. Devolve
+ * null para qualquer coisa fora do formato — fail-closed, sem exceção.
+ */
+export function decodeOrderPayload(payload: string): StoredOrder | null {
+  if (!payload || payload.length > MAX_ORDER_PAYLOAD_CHARS) return null;
+  const bytes = base64urlToBytes(payload);
+  if (!bytes) return null;
+  try {
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    const result = z.strictObject(storedOrderSchema.shape).safeParse(parsed);
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Link de verificação com o payload assinado completo (abre em qualquer aparelho). */
+export function verifyLinkHash(order: StoredOrder): string {
+  return `#/verificar?d=${encodeURIComponent(encodeOrderPayload(order))}`;
 }
 
 /** A chave pública (em parâmetro de link) de um par {x, y}. */
@@ -149,7 +263,7 @@ export function whatsappMessage(order: StoredOrder, verifyUrl: string): string {
     `Confira a entrega verificada aqui: ${verifyUrl}`,
     '',
     `Rastreio oficial: ${normalizeTrackingCode(order.trackingCode)}`,
-    'Na página você vê o selo de autenticidade, o CNPJ da loja e a chave Pix verificada.',
+    'Na página, confira o fingerprint da chave da loja com o publicado no canal oficial da loja antes de pagar — é ele que confirma que o pedido é da loja de verdade.',
     'A loja nunca pede taxa extra por Pix em outro link.',
   ].join('\n');
 }

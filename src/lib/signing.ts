@@ -123,7 +123,35 @@ export async function verifyMessage(publicKey: CryptoKey, signature: string, mes
   }
 }
 
-/** Impressão digital curta da chave pública (para reconhecer a chave da loja). */
-export function publicKeyFingerprint(parts: PublicKeyParts): string {
-  return `${parts.x.slice(0, 8)}…${parts.y.slice(-8)}`;
+/**
+ * Fingerprint (impressão digital) COMPLETO da chave pública: SHA-256 de
+ * `x.y`, em hex agrupado de 4 em 4. É a âncora de identidade do produto
+ * (auditoria 14/12): a assinatura no link prova só CONSISTÊNCIA (quem
+ * assinou tem a privada correspondente à pública do link — um golpista
+ * gera o próprio par e assina dados falsos). A loja só está confirmada
+ * quando o cliente confere este fingerprint com o publicado num canal
+ * oficial da loja (site, perfil oficial, nota). Por isso o fingerprint é
+ * o hash inteiro, não um trecho curto: trecho curto é forjável por busca
+ * de colisão parcial e não serve de âncora.
+ */
+export async function publicKeyFingerprint(parts: PublicKeyParts): Promise<string> {
+  const digest = await subtle().digest('SHA-256', enc.encode(`entrega-verificada:pub:${parts.x}.${parts.y}`));
+  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return (hex.match(/.{4}/g) ?? []).join(' ').toUpperCase();
+}
+
+/** Normaliza um fingerprint colado/digitado para comparação (só hex minúsculo). */
+export function normalizeFingerprint(value: string): string {
+  return value.toLowerCase().replace(/[^0-9a-f]/g, '');
+}
+
+/**
+ * Verdadeiro só se o fingerprint esperado (vindo do canal oficial da loja)
+ * é o fingerprint completo da chave — comparação do hash inteiro, nunca
+ * de prefixo. Esperado vazio/curto é falso (fail-closed).
+ */
+export function fingerprintsMatch(expected: string, actual: string): boolean {
+  const e = normalizeFingerprint(expected);
+  const a = normalizeFingerprint(actual);
+  return a.length === 64 && e === a;
 }

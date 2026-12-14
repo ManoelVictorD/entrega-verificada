@@ -8,8 +8,8 @@
 // Limite honesto: heurística local não é prova absoluta — um domínio novo
 // e limpo pode ser golpe, e um domínio legítimo pode parecer suspeito.
 // Por isso o veredito "seguro" nunca diz "é 100% seguro": diz que nenhum
-// sinal de golpe foi encontrado E que a confirmação final é o selo de
-// autenticidade da página de entrega verificada (assinatura ECDSA).
+// sinal de golpe foi encontrado E que a confirmação final é a página de entrega
+// verificada com o fingerprint da loja conferido no canal oficial.
 
 export type Verdict = 'golpe' | 'suspeito' | 'seguro';
 
@@ -128,7 +128,7 @@ export function checkLink(rawInput: string): LinkCheckResult {
   // 2. Domínio oficial dos Correios.
   const isOfficial = OFFICIAL_HOSTS.has(host) || host.endsWith('.correios.com.br');
   if (isOfficial) {
-    add(-40, 'O endereço é o site oficial dos Correios.', 'Mesmo assim, confira o selo de autenticidade do pedido antes de pagar qualquer taxa.');
+    add(-40, 'O endereço é o site oficial dos Correios.', 'Mesmo assim, confira o pedido na página da loja e o fingerprint da chave no canal oficial antes de pagar qualquer taxa.');
   } else {
     // 3. Typosquatting: parecido com "correios" mas não é.
     const distance = typosquatDistance(host);
@@ -138,7 +138,7 @@ export function checkLink(rawInput: string): LinkCheckResult {
     if (mentionsCorreios && (distance <= 3 || host.includes('correios'))) {
       add(60, `O endereço parece com o dos Correios, mas NÃO é o oficial — é uma imitação (ex.: "${host}").`, 'Não clique e não pague nada. O site oficial é correios.com.br, sem letra trocada.');
     } else if (mentionsCorreios) {
-      add(20, 'O link fala de Correios/rastreio, mas o endereço não é o site oficial.', 'O rastreio verdadeiro vem na página de entrega verificada da loja, com selo de autenticidade.');
+      add(20, 'O link fala de Correios/rastreio, mas o endereço não é o site oficial.', 'O rastreio verdadeiro vem na página de entrega verificada da loja, com o fingerprint conferido no canal oficial.');
     }
     // 4. Encurtador esconde o destino.
     if (SHORTENERS.has(host.replace(/^www\./, ''))) {
@@ -195,6 +195,6 @@ export function checkLink(rawInput: string): LinkCheckResult {
       ? 'Veredito: é golpe. Não clique, não pague nada e denuncie a mensagem.'
       : verdict === 'suspeito'
         ? 'Veredito: suspeito. Não pague nada antes de confirmar com a loja por outro canal (telefone ou site oficial).'
-        : 'Veredito: nenhum sinal de golpe foi encontrado neste link. Mesmo assim, antes de pagar, confira o selo de autenticidade na página de entrega verificada.';
+        : 'Veredito: nenhum sinal de golpe foi encontrado neste link. Mesmo assim, antes de pagar, confira o pedido na página de entrega verificada e o fingerprint da loja no canal oficial dela.';
   return { verdict, score: clamped, host, findings, summary };
 }

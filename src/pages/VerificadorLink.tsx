@@ -145,7 +145,7 @@ export default function VerificadorLink() {
           <p className="mt-4 text-xs leading-relaxed opacity-90">
             Limite honesto: a análise é por heurística local — um domínio novo e limpo pode ser
             golpe, e um link “seguro” aqui não prova que o site é da loja. A prova final é
-            sempre o selo de autenticidade da página de entrega verificada.
+            sempre a página de entrega verificada da loja, com o fingerprint conferido no canal oficial dela.
           </p>
         </Card>
       ) : null}

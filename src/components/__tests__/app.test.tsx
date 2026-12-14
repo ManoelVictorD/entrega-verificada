@@ -14,12 +14,29 @@ describe('App', () => {
     expect(screen.getByText(/Kit papelaria criativa/)).toBeInTheDocument();
   });
 
-  it('abre a rota de verificação com o selo válido do pedido demo', async () => {
+  it('link do pedido demo: assinatura consistente, loja não confirmada sem fingerprint', async () => {
     const demo = DEMO_ORDERS[0];
     window.location.hash = `#/verificar?pid=${demo.id}&sig=${demo.sig}&pub=${demo.pub}`;
     render(<App />);
-    // A verificação é assíncrona (WebCrypto): primeiro "Verificando…", depois o selo.
-    expect(await screen.findByText(/Selo de autenticidade válido/)).toBeInTheDocument();
+    // Auditoria 14/12: sem fingerprint conferido contra canal oficial, a
+    // tela NÃO afirma autenticidade da loja nem mostra a chave Pix.
+    expect(
+      await screen.findByText(/Assinatura consistente, loja não confirmada/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Loja confirmada pelo fingerprint/)).not.toBeInTheDocument();
+    expect(screen.getByText(/só aparece depois de você confirmar a loja/)).toBeInTheDocument();
+  });
+
+  it('payload no link abre o pedido sem depender do armazenamento local', async () => {
+    const { encodeOrderPayload } = await import('../../lib/orders');
+    const demo = DEMO_ORDERS[0];
+    localStorage.clear();
+    window.location.hash = `#/verificar?d=${encodeOrderPayload(demo)}`;
+    render(<App />);
+    expect(
+      await screen.findByText(/Assinatura consistente, loja não confirmada/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Kit papelaria criativa/)).toBeInTheDocument();
   });
 
   it('abre a rota de verificação com assinatura adulterada e mostra o alerta', async () => {

@@ -2,11 +2,15 @@
  * App.tsx — concha do app: cabeçalho com o selo, navegação por abas e rodapé.
  *
  * Rotas por hash (o site é estático no GitHub Pages — não há roteador de
- * servidor): #/painel · #/criar · #/verificar?pid=…&sig=…&pub=… · #/link ·
- * #/como-funciona. O link de verificação que a loja compartilha no WhatsApp
- * é exatamente `#/verificar?pid=…&sig=…&pub=…` — a mesma origem do app.
- * `sig` é a assinatura ECDSA do pedido e `pub` é a chave pública da loja
- * (não é segredo): com os dois, qualquer um verifica o selo sem segredo.
+ * servidor): #/painel · #/criar · #/verificar?d=… · #/link ·
+ * #/como-funciona. O link que a loja compartilha no WhatsApp é
+ * `#/verificar?d=…`, onde `d` é o payload assinado COMPLETO do pedido
+ * (dados + assinatura ECDSA + chave pública, nenhum segredo) — abre em
+ * qualquer aparelho, sem servidor e sem depender do navegador da loja.
+ * Links antigos `#/verificar?pid=…&sig=…&pub=…` continuam aceitos
+ * (buscam o pedido local; marcados como legados na tela). A assinatura
+ * prova consistência; a identidade da loja só fecha com o fingerprint
+ * da chave conferido contra o canal oficial da loja (Verificar.tsx).
  */
 import { useCallback, useEffect, useState } from 'react';
 import Painel from './pages/Painel';
@@ -20,7 +24,7 @@ import type { StoredOrder } from './lib/orders';
 export type Route =
   | { name: 'painel' }
   | { name: 'criar' }
-  | { name: 'verificar'; pid: string; sig: string; pub: string }
+  | { name: 'verificar'; pid: string; sig: string; pub: string; d: string }
   | { name: 'link' }
   | { name: 'como-funciona' };
 
@@ -29,7 +33,7 @@ export function parseHash(hash: string): Route {
   const [path, query = ''] = raw.split('?');
   const params = new URLSearchParams(query);
   if (path === '/verificar' || path === 'verificar') {
-    return { name: 'verificar', pid: params.get('pid') ?? '', sig: params.get('sig') ?? '', pub: params.get('pub') ?? '' };
+    return { name: 'verificar', pid: params.get('pid') ?? '', sig: params.get('sig') ?? '', pub: params.get('pub') ?? '', d: params.get('d') ?? '' };
   }
   if (path === '/criar' || path === 'criar') return { name: 'criar' };
   if (path === '/link' || path === 'link') return { name: 'link' };
@@ -40,7 +44,9 @@ export function parseHash(hash: string): Route {
 export function routeHref(route: Route): string {
   switch (route.name) {
     case 'verificar':
-      return `#/verificar?pid=${encodeURIComponent(route.pid)}&sig=${encodeURIComponent(route.sig)}&pub=${encodeURIComponent(route.pub)}`;
+      return route.d
+        ? `#/verificar?d=${encodeURIComponent(route.d)}`
+        : `#/verificar?pid=${encodeURIComponent(route.pid)}&sig=${encodeURIComponent(route.sig)}&pub=${encodeURIComponent(route.pub)}`;
     case 'criar':
       return '#/criar';
     case 'link':
@@ -109,7 +115,7 @@ export default function App() {
           </a>
           <p className="ml-auto hidden max-w-xs text-right text-xs leading-snug text-ink-soft md:block">
             Página de entrega verificada por pedido: marca, CNPJ, rastreio oficial e chave Pix
-            verificada — com selo de autenticidade.
+            — com assinatura conferível e fingerprint da loja para confirmar a identidade.
           </p>
         </div>
         <nav className="mx-auto flex max-w-5xl flex-wrap gap-1 px-4 pb-3" aria-label="Navegação principal">
@@ -146,7 +152,7 @@ export default function App() {
             profile={profile}
           />
         )}
-        {route.name === 'verificar' && <Verificar pid={route.pid} sig={route.sig} pub={route.pub} />}
+        {route.name === 'verificar' && <Verificar pid={route.pid} sig={route.sig} pub={route.pub} d={route.d} />}
         {route.name === 'link' && <VerificadorLink />}
         {route.name === 'como-funciona' && <ComoFunciona />}
       </main>

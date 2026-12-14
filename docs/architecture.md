@@ -46,7 +46,7 @@ com a chave privada e qualquer um verifica com a chave pública, que viaja no
 próprio link e não é segredo.
 
 **Decisão:** ECDSA P-256 + SHA-256 via WebCrypto (`src/lib/signing.ts`);
-a privada vive cifrada no cofre (`src/lib/keyvault.ts`: PBKDF2 100.000
+a privada vive cifrada no cofre (`src/lib/keyvault.ts`: PBKDF2 600.000
 iterações + AES-GCM, só o texto cifrado no localStorage); o link carrega
 `sig` (base64url, 88 caracteres) + `pub` (base64url do JSON {x, y}).
 
@@ -75,7 +75,7 @@ malformada é falsa). Documentado no THREAT-MODEL §5.1.
 navegador da loja — e ela não pode ficar em texto claro.
 
 **Decisão:** a loja cria uma senha (mínimo 8 caracteres); a privada é cifrada
-com AES-GCM e a chave de cifra é derivada da senha por PBKDF2 (100.000
+com AES-GCM e a chave de cifra é derivada da senha por PBKDF2 (600.000
 iterações, SHA-256). No localStorage ficam só sal, IV e texto cifrado. A
 privada decifrada vive só na memória da sessão (bloqueia ao fechar a aba).
 O painel tem rotação (com confirmação e aviso de que os links antigos deixam
@@ -128,7 +128,7 @@ banco (roadmap) não muda a interface do `store.ts` para as telas.
 ```
 Cofre desbloqueado (senha) → Formulário → Zod (CNPJ, Pix, rastreio, valor)
 → orderSchema → signOrder(privada, pedido) → salva no localStorage (pedido
-+ sig + pub) → link #/verificar?pid=…&sig=…&pub=… → mensagem do WhatsApp
++ sig + pub) → link #/verificar?d=<payload assinado completo> → mensagem do WhatsApp
 pronta para copiar.
 ```
 
@@ -180,5 +180,5 @@ entrega-verificada/
 | Criptografia | `src/lib/__tests__/signing.test.ts` + `keyvault.test.ts` | Oráculo `node:crypto` (assinar no Node verifica no app e vice-versa), nada em texto claro no localStorage, senha errada não desbloqueia, rotação invalida a antiga |
 | Validadores | `src/lib/__tests__/validators.test.ts` | CNPJ/CPF, 5 tipos de Pix + máscara, formato S10, linha do tempo determinística |
 | Verificador | `src/lib/__tests__/linkcheck.test.ts` | Golpe real (R$ 67,69), typosquatting, encurtador, http, IP, “@”, punycode, subdomínio falso |
-| Pedido | `src/lib/__tests__/orders.test.ts` | 7 adulterações quebram o selo, fail-closed, máquina de estados, fast-check |
-| Console | `scripts/console-check.mjs` | 0 mensagens no Chromium headless (4 abas, selo válido + adulterado, verificador, cofre criado, pedido criado e verificado) |
+| Pedido | `src/lib/__tests__/orders.test.ts` | adulterações (incl. status/data) quebram a assinatura; atacante com chave própria não confirma a loja, fail-closed, máquina de estados, fast-check |
+| Console | `scripts/console-check.mjs` | 0 mensagens no Chromium headless (4 abas, assinatura consistente + adulterada, verificador, cofre criado, pedido criado e verificado) |

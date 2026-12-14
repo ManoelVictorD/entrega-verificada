@@ -8,11 +8,15 @@
 
 Data da execução: 2026-12-10 (v1.0.0, antes do primeiro push; §4 e §6 atualizados na v1.1.0, 2026-12-10, após o alerta CodeQL).
 
-## 1. Forjar o selo (o vetor central)
+## 1. Forjar a identidade da loja (o vetor central)
 
 | # | Vetor | Resultado |
 | - | ----- | --------- |
 | 1.1 | Trocar o valor do pedido para R$ 67,69 (a taxa do golpe) mantendo a assinatura original | **Bloqueado** — selo inválido, página mostra o alerta e esconde a chave Pix |
+| 1.2 | Atacante gera par de chaves próprio e assina pedido com nome/CNPJ/Pix da loja vítima (auditoria 14/12) | **Não confirma a loja** — veredito “assinatura consistente, loja não confirmada”, Pix escondida; só o fingerprint conferido contra o canal oficial confirma (`orders.test.ts`) |
+| 1.3 | Adulterar status/createdAt do pedido assinado | **Bloqueado** — status e data entram na mensagem v3 (JSON canônico); avançar status re-assina com a chave desbloqueada |
+| 1.4 | Colisão de canonicalização (cliente “a|b”+produto “c” × cliente “a”+produto “b|c”) | **Bloqueado na v3** — JSON de array separa os campos; a colisão do formato legado é demonstrada em teste e o legado é marcado na tela |
+| 1.5 | Abrir o link em outro aparelho (sem o localStorage da loja) | **Funciona** — payload assinado completo no parâmetro `d`, validado por schema estrito com teto |
 | 1.2 | Trocar a chave Pix pela do golpista mantendo a assinatura | **Bloqueado** — idem |
 | 1.3 | Trocar o rastreio, o CNPJ, o produto, o cliente ou o id | **Bloqueado** — cada campo é coberto pela mensagem canônica |
 | 1.4 | Assinar com outra chave | **Bloqueado** — a verificação usa a chave da loja |
@@ -64,7 +68,7 @@ Data da execução: 2026-12-10 (v1.0.0, antes do primeiro push; §4 e §6 atuali
 
 | # | Vetor | Resultado |
 | - | ----- | --------- |
-| 5.1 | Abrir o app e navegar pelas 4 abas + verificar selo válido + selo adulterado + verificador + criar cofre + criar pedido e verificar | **0 mensagens** no console (leitura real, `scripts/console-check.mjs`) |
+| 5.1 | Abrir o app e navegar pelas 4 abas + verificar assinatura consistente + adulterada + verificador + criar cofre + criar pedido e verificar | **0 mensagens** no console (leitura real, `scripts/console-check.mjs`) |
 | 5.2 | `frame-ancestors` na meta CSP | **Ausente** — a diretiva só vale por header; a proteção é o frame-buster |
 | 5.3 | `style` inline (a CSP `style-src 'self'` bloquearia e geraria violação no console) | **Corrigido** — selo por classes Tailwind, barra de risco em SVG (atributo `width`) |
 
