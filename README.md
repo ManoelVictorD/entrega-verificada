@@ -42,7 +42,7 @@ Trocar **qualquer** campo (por exemplo, o valor para 6769 — a taxa do golpe, o
 ```bash
 git clone https://github.com/ManoelVictorD/entrega-verificada.git
 cd entrega-verificada
-npm install
+npm ci
 npm run dev      # abre em http://localhost:5173
 ```
 
