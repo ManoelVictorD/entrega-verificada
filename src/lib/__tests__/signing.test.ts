@@ -5,7 +5,7 @@ import { webcrypto } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   decodePublicKey, encodePublicKey, exportPublicKey, generateKeyPair,
-  importPublicKey, publicKeyFingerprint, signMessage, verifyMessage,
+  fingerprintsMatch, importPublicKey, publicKeyFingerprint, signMessage, verifyMessage,
 } from '../signing';
 
 const MSG = 'entrega-verificada:v2|ev-20261210-abcd|Papelaria Horizonte|12345678000195|contato@papelariahorizonte.com.br|Ana Souza|Kit papelaria|8990|AA123456789BR';
@@ -89,5 +89,16 @@ describe('ECDSA P-256 (signing)', () => {
     expect(fp.replaceAll(' ', '')).toMatch(/^[0-9A-F]{64}$/);
     expect(await publicKeyFingerprint(pub)).toBe(fp);
     expect(await publicKeyFingerprint(await exportPublicKey(outra.publicKey))).not.toBe(fp);
+  });
+
+  it('fingerprintsMatch só aceita o hash inteiro idêntico (mutação onda 10)', async () => {
+    const kp = await generateKeyPair();
+    const fp = await publicKeyFingerprint(await exportPublicKey(kp.publicKey));
+    expect(fingerprintsMatch(fp, fp)).toBe(true);
+    expect(fingerprintsMatch(fp.toLowerCase().replaceAll(' ', ''), fp)).toBe(true);
+    // Hash completo de outra chave (64 hex) NÃO confirma a loja.
+    expect(fingerprintsMatch('A'.repeat(64), fp)).toBe(false);
+    expect(fingerprintsMatch(fp.slice(0, 20), fp)).toBe(false);
+    expect(fingerprintsMatch('', fp)).toBe(false);
   });
 });
