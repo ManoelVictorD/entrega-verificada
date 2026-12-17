@@ -1,0 +1,39 @@
+{
+  "dir": "dist",
+  "base": "/entrega-verificada/",
+  "toolsDir": ".",
+  "baseline": "tests/visual/baseline-desktop.png",
+  "maxDiffRatio": 0.045,
+  "estados": {
+    "carregando": {
+      "atrasarPadrao": "**/assets/*.js"
+    },
+    "vazio": {
+      "passos": [
+        {
+          "clicarTexto": "Excluir"
+        },
+        {
+          "clicarTexto": "Excluir"
+        },
+        {
+          "esperaTexto": "Nenhum pedido ainda"
+        }
+      ]
+    },
+    "erro": {
+      "passos": [
+        {
+          "clicarTexto": "Verificador de link",
+          "papel": "link"
+        },
+        {
+          "clicarTexto": "Verificar link"
+        },
+        {
+          "esperaTexto": "Nenhum link para verificar"
+        }
+      ]
+    }
+  }
+}

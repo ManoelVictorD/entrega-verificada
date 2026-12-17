@@ -9,6 +9,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      // script-defer: o registro do SW não bloqueia o primeiro paint
+      // (o skeleton de carregamento aparece antes do JS do app).
+      injectRegister: 'script-defer',
       includeAssets: ['icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'],
       manifest: {
         background_color: '#F7F3EA',

@@ -54,7 +54,8 @@
     "typecheck": "tsc --noEmit",
     "test:coverage": "vitest run --coverage",
     "test:mutation": "node scripts/mutation-check.mjs",
-    "test:ui-elevacao": "node scripts/elevacao-ui.mjs"
+    "test:ui-elevacao": "node scripts/elevacao-ui.mjs",
+    "qa:visual": "node scripts/qa-visual.mjs"
   },
   "type": "module",
   "version": "1.0.0"

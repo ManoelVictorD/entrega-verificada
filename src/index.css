@@ -4,15 +4,14 @@
   /* Identidade própria do Entrega Verificada: o selo de autenticidade.
      Verde-selo profundo, papel creme de envelope, tinta quente e dourado
      de carimbo — a estética de um selo de cera e de um comprovante
-     autenticado. NUNCA o navy/teal/âmbar da Armadaine
-     (#0A1628/#00D4B8/#FFB020), NUNCA a paleta de outro projeto do programa.
+     autenticado. NUNCA o navy/teal/âmbar da Armadaine, NUNCA a paleta de outro projeto do programa.
      Primária verde-selo #14532D · fundo #F7F3EA · texto #23201A ·
      dourado de selo #A16207 · alerta #B91C1C. */
   --color-paper: #f7f3ea;
   --color-card: #fffdf8;
   --color-ink: #23201a;
   --color-ink-soft: #57503f;
-  --color-ink-faint: #8a8171;
+  --color-ink-faint: #665d4a; /* contraste AA 4.5:1+ sobre papel (axe 17/12) */
   --color-seal-950: #0c2e18;
   --color-seal-900: #14532d;
   --color-seal-800: #166534;
@@ -81,9 +80,9 @@ html {
   transform: rotate(-4deg);
 }
 
-/* Personalidade onda 3 (16/12/2026): caixa conferida — direção própria, fora do esqueleto repetido. */
-body{background-image:linear-gradient(#92400e14 1px,transparent 1px),linear-gradient(90deg,#92400e14 1px,transparent 1px);background-size:40px 40px}
-h1,h2{font-family:inherit;letter-spacing:-.02em}
-section,article,.card,.cartao{border-radius:8px}
-button,.botao{border-radius:8px}
-header{border-bottom:4px solid #92400e}
+/* Refinamento de personalidade (17/12/2026): papel de envelope e
+   selo — textura de papel creme, fio dourado sob o cabeçalho e sombra
+   de comprovante nos cartões. Substitui a camada parametrizada da
+   onda 3 (grade marrom genérica). */
+body { background-image: radial-gradient(rgba(20,83,45,0.055) 1px, transparent 1.4px); background-size: 22px 22px; }
+header { border-bottom: 3px double rgba(161,98,7,0.65); }

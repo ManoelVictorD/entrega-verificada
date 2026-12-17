@@ -7,7 +7,7 @@
   "budgetBytes": 495000,
   "budgetMs": 20000,
   "maxDiffRatio": 0.02,
-  "axeMaxGraves": 2,
+  "axeMaxGraves": 0,
   "overflowMaxPx": 1,
   "nota": "medido na elevação onda 10 (16/12/2026): 395449 bytes transferidos no load; budget 495000 = medido + 25% de margem registrada (ratchet A81/A86); estouro reprova o CI. Axe graves medidos: 2 (teto ratchet; correção visual é da frente de design, nenhuma mudança de interface nesta onda)."
 }

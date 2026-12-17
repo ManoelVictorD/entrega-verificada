@@ -99,7 +99,7 @@ export default function App() {
     <div className="paper-texture min-h-screen">
       <header className="border-b-2 border-seal-900 bg-card/80">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-4 py-4">
-          <a href="#/painel" className="flex items-center gap-3" aria-label="Entrega Verificada — início">
+          <a href="#/painel" className="flex items-center gap-3">
             <span className="relative inline-flex h-12 w-12 items-center justify-center rounded-full bg-seal-900 text-paper" aria-hidden="true">
               <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M20 6 9 17l-5-5" />
