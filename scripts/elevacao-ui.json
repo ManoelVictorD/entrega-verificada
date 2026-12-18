@@ -5,7 +5,7 @@
   "entry": "index.html",
   "baseline": "tests/visual-regression/baseline.png",
   "budgetBytes": 495000,
-  "budgetMs": 20000,
+  "budgetMs": 5000,
   "maxDiffRatio": 0.02,
   "axeMaxGraves": 0,
   "overflowMaxPx": 1,
