@@ -1,3 +1,34 @@
 :focus-visible{outline:3px solid currentColor;outline-offset:2px}.skip-link{position:absolute;left:-9999px;top:0;padding:.6rem 1rem;background:#111827;color:#fff;z-index:9999}
 .skip-link:focus{left:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Cores forçadas (ESP-16, resolução 23/12/2026): neste modo a cor
+   autoral some, então estado, foco e destaque de entrega-verificada usam cores
+   do sistema, borda e peso de fonte, nunca só cor ou sombra. O
+   ajuste de cor forçada nunca é desligado: a paleta escolhida pela
+   pessoa nunca é anulada. */
+@media (forced-colors: active) {
+  body { background: Canvas; color: CanvasText; }
+  a { color: LinkText; text-decoration: underline; }
+  button, [role="button"] { background: ButtonFace; color: ButtonText;
+    border: 1px solid ButtonText; box-shadow: none; }
+  button:disabled, [aria-disabled="true"] { color: GrayText;
+    border-color: GrayText; }
+  input, select, textarea { background: Field; color: FieldText;
+    border: 1px solid ButtonText; }
+  input[type="checkbox"], input[type="radio"] { accent-color: Highlight; }
+  :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+  .skip-link { background: Canvas; color: LinkText;
+    border: 2px solid Highlight; }
+  [aria-current], [aria-selected="true"], [aria-pressed="true"] {
+    outline: 2px solid Highlight; outline-offset: 1px; }
+  [class*='border-alert'], [class*='border-gold'], [class*='border-seal'] { background: Canvas; color: CanvasText;
+    border: 1px solid CanvasText; box-shadow: none; }
+  [class*='text-alert-700'] { border: 2px solid Highlight; font-weight: bold; }
+  canvas, svg, img { forced-color-adjust: auto; }
+  canvas, svg { border: 1px solid CanvasText; color: CanvasText; }
+  table, th, td, hr, fieldset, dialog, details, progress {
+    border-color: CanvasText; }
+  mark { background: Highlight; color: HighlightText; }
+  ::selection { background: Highlight; color: HighlightText; }
+}
