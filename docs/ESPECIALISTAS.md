@@ -40,3 +40,7 @@ arsenal/conhecimento citadas por departamento acima → decisões de
 preservar funcionalidade/identidade e corrigir só o reprovado →
 evidências executáveis no CI (qa-visual, suíte, lint/type, segurança)
 e screenshots olhados registrados no relatório do grupo 7.
+
+## Veredito ESP-20 em 2026-12-23 (frente RUNBOOK-B)
+
+ESP-20 PASSA em 2026-12-23: runbook generico substituido por roteiro especifico do entrega-verificada, com sintomas de assinatura ECDSA, fingerprint e Pix mascarada, comandos reais de teste por modulo (signing, keyvault, linkcheck, orders), rotacao de chave como mitigacao e limiar de 1% do docs/SLO.md. Evidencia: docs/RUNBOOK.md neste commit e CI do HEAD.
