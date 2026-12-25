@@ -44,3 +44,20 @@ e screenshots olhados registrados no relatório do grupo 7.
 ## Veredito ESP-20 em 2026-12-23 (frente RUNBOOK-B)
 
 ESP-20 PASSA em 2026-12-23: runbook generico substituido por roteiro especifico do entrega-verificada, com sintomas de assinatura ECDSA, fingerprint e Pix mascarada, comandos reais de teste por modulo (signing, keyvault, linkcheck, orders), rotacao de chave como mitigacao e limiar de 1% do docs/SLO.md. Evidencia: docs/RUNBOOK.md neste commit e CI do HEAD.
+
+## Veredito ESP-18 e ESP-20 em 2026-12-25 (integridade de links A174)
+
+ESP-18 e ESP-20 PASSA em 2026-12-25 com a instalação da integridade de
+links da vitrine (baseline A174) que faltava neste repositório: a
+função checkLink do verificador de link suspeito do produto casava com
+a regex antiga do detector piso-links-integros e mascarava a ausência
+da ferramenta. Agora scripts/check-links.py confere destino interno,
+âncora, imagem e URL externa de README, documentação e páginas, com
+fixture de link quebrado no auto-teste, novas tentativas registradas
+para externo fora do ar e canário reconhecido sem nunca ser acessado;
+scripts/falha-rede-check.py prova latência, corte e timeout com
+degradação visível. O workflow .github/workflows/links-integros.yml
+roda os dois em push, pull request e agenda semanal, com entrada no
+actions.lock, e o CodeQL passou a incluir python, primeira linguagem
+.py do repositório. Evidência: auto-teste, conferência offline e
+conferência com rede aprovados localmente neste commit e CI do HEAD.
