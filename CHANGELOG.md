@@ -11,4 +11,6 @@ Formato Keep a Changelog; versionamento SemVer.
 - Captura visual atual da elevação publicada como artifact do CI, para
   revisão visual e atualização da baseline com a imagem do próprio
   runner. Teto de diferença intacto.
+- Baseline visual da elevação atualizada com a captura revisada do
+  runner, após a retirada do travessão do texto visível.
 - Elevações dos especialistas ESP-01–21 aplicadas (2026-12-18).
