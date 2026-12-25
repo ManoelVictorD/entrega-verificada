@@ -128,6 +128,11 @@ try {
   if (loadMs > cfg.budgetMs) { console.error("PERF BUDGET load estourado"); falhas += 1; }
 
   const shot = await page.screenshot({ type: "png", animations: "disabled" });
+  // Captura atual sempre gravada: o CI a publica como artifact para a
+  // revisão visual e para a atualização da baseline com a imagem do
+  // próprio runner, sem depender de reprodução local.
+  mkdirSync(join(raiz, "visual-actual"), { recursive: true });
+  writeFileSync(join(raiz, "visual-actual", "elevacao.png"), shot);
   if (args.includes("--update-baseline")) {
     mkdirSync(dirname(baselinePath), { recursive: true });
     writeFileSync(baselinePath, shot);

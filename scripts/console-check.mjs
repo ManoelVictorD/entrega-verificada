@@ -164,9 +164,9 @@ try {
     // 4. Verificador de link: o exemplo de golpe tem que dar "É golpe".
     await page.goto(url, { waitUntil: 'load', timeout: timeoutMs });
     await page.getByRole('link', { name: 'Verificador de link', exact: true }).first().click({ timeout: timeoutMs });
-    await page.getByRole('button', { name: /Golpe real — site clonado/ }).click({ timeout: timeoutMs });
+    await page.getByRole('button', { name: /Golpe real, site clonado/ }).click({ timeout: timeoutMs });
     await page.waitForTimeout(800);
-    if ((await page.getByText('É golpe — não clique').count()) === 0) {
+    if ((await page.getByText('É golpe, não clique').count()) === 0) {
       fail('o verificador de link não marcou o exemplo de golpe como golpe.');
     }
 

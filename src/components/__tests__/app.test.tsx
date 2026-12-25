@@ -71,7 +71,7 @@ describe('VerificadorLink', () => {
   it('marca o exemplo de golpe como golpe', async () => {
     const user = userEvent.setup();
     render(<VerificadorLink />);
-    await user.click(screen.getByRole('button', { name: /Golpe real — site clonado/ }));
+    await user.click(screen.getByRole('button', { name: /Golpe real, site clonado/ }));
     expect(await screen.findByText('É golpe, não clique')).toBeInTheDocument();
   });
 

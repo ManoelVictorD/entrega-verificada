@@ -328,6 +328,13 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: npm run test:ui-elevacao
+      - name: Publicar capturas visuais atuais para revisão
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: visual-actual-entrega-verificada
+          path: visual-actual
+          if-no-files-found: ignore
 
   qa-visual:
     name: QA visual (axe + desktop/tablet/mobile + console-zero + regressão visual + estados)
