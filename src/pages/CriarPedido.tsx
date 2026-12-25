@@ -21,11 +21,11 @@ import { routeHref } from '../App';
 
 const formSchema = z.object({
   storeName: z.string().trim().min(2, 'Informe o nome da loja.').max(80),
-  storeCnpj: z.string().refine(isValidCnpj, 'CNPJ inválido — confira os dígitos.'),
-  storePixKey: z.string().refine(isValidPixKey, 'Chave Pix inválida — use CPF, CNPJ, e-mail, telefone ou chave aleatória.'),
+  storeCnpj: z.string().refine(isValidCnpj, 'CNPJ inválido, confira os dígitos.'),
+  storePixKey: z.string().refine(isValidPixKey, 'Chave Pix inválida, use CPF, CNPJ, e-mail, telefone ou chave aleatória.'),
   customerName: z.string().trim().min(2, 'Informe o nome do cliente.').max(80),
   product: z.string().trim().min(2, 'Descreva o produto.').max(120),
-  value: z.string().regex(/^\d+([.,]\d{1,2})?$/, 'Valor inválido — use só números, ex.: 89,90.'),
+  value: z.string().regex(/^\d+([.,]\d{1,2})?$/, 'Valor inválido, use só números, ex.: 89,90.'),
   trackingCode: z.string().trim().min(13).max(13),
 });
 
@@ -57,7 +57,7 @@ export default function CriarPedido({
     const privateKey = getUnlockedPrivateKey();
     const publicKey = getUnlockedPublicKey();
     if (!privateKey || !publicKey) {
-      setFormError('Desbloqueie o cofre da loja antes de criar o pedido — sem a chave desbloqueada não dá para assinar o link.');
+      setFormError('Desbloqueie o cofre da loja antes de criar o pedido, sem a chave desbloqueada não dá para assinar o link.');
       return;
     }
     const parsed = formSchema.safeParse({
@@ -71,7 +71,7 @@ export default function CriarPedido({
       }
       // Rastreio: mensagem específica de formato.
       if (parsed.error.issues.some((i) => i.path[0] === 'trackingCode')) {
-        errs.trackingCode = 'Código inválido — o formato dos Correios é AA123456789BR.';
+        errs.trackingCode = 'Código inválido, o formato dos Correios é AA123456789BR.';
       }
       setErrors(errs);
       setCreated(null);
@@ -93,7 +93,7 @@ export default function CriarPedido({
     };
     const validated = orderSchema.safeParse(order);
     if (!validated.success) {
-      setErrors({ trackingCode: 'Não foi possível validar o pedido — confira os campos.' });
+      setErrors({ trackingCode: 'Não foi possível validar o pedido, confira os campos.' });
       return;
     }
     const sig = await signOrder(privateKey, validated.data);
@@ -129,7 +129,7 @@ export default function CriarPedido({
         <h1 className="font-display text-3xl font-bold text-seal-900">Criar pedido</h1>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
           Preencha os dados da loja e do pedido. O app valida o CNPJ, a chave Pix e o código de
-          rastreio antes de gerar o link — um dado errado não vira link.
+          rastreio antes de gerar o link, um dado errado não vira link.
         </p>
       </div>
 
@@ -175,7 +175,7 @@ export default function CriarPedido({
             <Field label="Produto" error={errors.product}>
               <input className={inputClass} value={product} onChange={(e) => setProduct(e.target.value)} placeholder="Ex.: Kit papelaria criativa" />
             </Field>
-            <Field label="Valor total (R$)" hint="Ex.: 89,90 — sem o R$." error={errors.value}>
+            <Field label="Valor total (R$)" hint="Ex.: 89,90, sem o R$." error={errors.value}>
               <input className={inputClass} value={value} onChange={(e) => setValue(e.target.value)} placeholder="89,90" inputMode="decimal" />
             </Field>
             <Field label="Código de rastreio" hint="Formato dos Correios: 2 letras + 9 números + 2 letras." error={errors.trackingCode}>
@@ -221,7 +221,7 @@ export default function CriarPedido({
             O link leva o pedido assinado inteiro e abre em qualquer aparelho. Se alguém
             alterar qualquer dado, a assinatura quebra. Para o cliente confirmar que é a sua
             loja (e não um golpista com chave própria), publique o fingerprint da chave no
-            canal oficial da loja — é ele que o cliente confere na página antes de pagar.
+            canal oficial da loja, é ele que o cliente confere na página antes de pagar.
           </p>
         </Card>
       ) : null}

@@ -5,11 +5,11 @@ import { Card, ghostBtn, inputClass, primaryBtn } from '../components/ui';
 
 const EXAMPLES: Array<{ label: string; url: string }> = [
   {
-    label: 'Golpe real — site clonado com “taxa” de R$ 67,69',
+    label: 'Golpe real, site clonado com “taxa” de R$ 67,69',
     url: 'https://correios-rastreio.site/pagar?taxa=67,69',
   },
   {
-    label: 'Golpe real — letra trocada (correlos)',
+    label: 'Golpe real, letra trocada (correlos)',
     url: 'https://www.correlos.com.br/rastreio?objeto=AA123456789BR',
   },
   {
@@ -48,7 +48,7 @@ export default function VerificadorLink() {
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
           Chegou um link de rastreio ou de “taxa de entrega” por WhatsApp ou SMS? Cole aqui
           antes de clicar. O verificador analisa o endereço sem abri-lo e sem enviar nada para
-          servidor nenhum — e explica o motivo em linguagem simples.
+          servidor nenhum, e explica o motivo em linguagem simples.
         </p>
       </div>
 
@@ -110,9 +110,9 @@ export default function VerificadorLink() {
           <div className="flex flex-wrap items-center gap-3">
             <p className="font-display text-2xl font-bold">
               {result.verdict === 'golpe'
-                ? 'É golpe — não clique'
+                ? 'É golpe, não clique'
                 : result.verdict === 'suspeito'
-                  ? 'Suspeito — não pague antes de confirmar'
+                  ? 'Suspeito, não pague antes de confirmar'
                   : 'Nenhum sinal de golpe encontrado'}
             </p>
             <span className="ml-auto rounded-full bg-white/70 px-3 py-1 text-xs font-bold">
@@ -143,7 +143,7 @@ export default function VerificadorLink() {
             ))}
           </ul>
           <p className="mt-4 text-xs leading-relaxed opacity-90">
-            Limite honesto: a análise é por heurística local — um domínio novo e limpo pode ser
+            Limite honesto: a análise é por heurística local, um domínio novo e limpo pode ser
             golpe, e um link “seguro” aqui não prova que o site é da loja. A prova final é
             sempre a página de entrega verificada da loja, com o fingerprint conferido no canal oficial dela.
           </p>

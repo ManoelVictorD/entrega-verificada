@@ -21,7 +21,7 @@ export const DEMO_ORDERS: StoredOrder[] = [
     storeCnpj: '12.345.678/0001-95',
     storePixKey: 'contato@papelariahorizonte.com.br',
     customerName: 'Ana Souza',
-    product: 'Kit papelaria criativa — 12 itens',
+    product: 'Kit papelaria criativa, 12 itens',
     valueCents: 8990,
     trackingCode: 'AA123456789BR',
     status: 'em_transito',

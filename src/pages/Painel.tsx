@@ -82,7 +82,7 @@ export default function Painel({
         <h1 className="font-display text-3xl font-bold text-seal-900">Painel da loja</h1>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
           Crie o pedido, gere o link assinado e compartilhe no WhatsApp. O cliente abre o
-          link em qualquer aparelho e confere — marca, CNPJ, rastreio e chave Pix — e confirma
+          link em qualquer aparelho e confere, marca, CNPJ, rastreio e chave Pix, e confirma
           a identidade da loja pelo fingerprint publicado no canal oficial, antes de pagar.
         </p>
       </div>
@@ -121,7 +121,7 @@ export default function Painel({
           </dl>
         ) : (
           <p className="mt-2 text-sm text-ink-soft">
-            Nenhum dado da loja salvo ainda — preencha na tela{' '}
+            Nenhum dado da loja salvo ainda, preencha na tela{' '}
             <a className="font-semibold text-seal-800 underline" href="#/criar">Criar pedido</a>{' '}
             e ele fica guardado neste navegador.
           </p>

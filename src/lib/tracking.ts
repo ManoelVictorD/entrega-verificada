@@ -34,7 +34,7 @@ export interface TrackingEvent {
   done: boolean;
 }
 
-const HUBS = ['São Paulo — SP', 'Belo Horizonte — MG', 'Curitiba — PR', 'Campinas — SP'];
+const HUBS = ['São Paulo, SP', 'Belo Horizonte, MG', 'Curitiba, PR', 'Campinas, SP'];
 
 export function trackingTimeline(code: string, createdAtIso: string, statusIndex: number): TrackingEvent[] {
   const seed = [...normalizeTrackingCode(code)].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
@@ -44,8 +44,8 @@ export function trackingTimeline(code: string, createdAtIso: string, statusIndex
   const steps: Array<[string, string, number]> = [
     ['Objeto postado', 'Agência dos Correios', 0],
     ['Objeto em trânsito', hub, 1 * day],
-    ['Objeto em trânsito', 'Centro de distribuição — destino', 2 * day],
-    ['Objeto saiu para entrega', 'Unidade de entrega — destino', 3 * day],
+    ['Objeto em trânsito', 'Centro de distribuição, destino', 2 * day],
+    ['Objeto saiu para entrega', 'Unidade de entrega, destino', 3 * day],
     ['Objeto entregue', 'Entregue ao destinatário', 3 * day + 5 * 60 * 60 * 1000],
   ];
   return steps.map(([label, place, offset], i) => ({

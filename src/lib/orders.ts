@@ -263,7 +263,7 @@ export function whatsappMessage(order: StoredOrder, verifyUrl: string): string {
     `Confira a entrega verificada aqui: ${verifyUrl}`,
     '',
     `Rastreio oficial: ${normalizeTrackingCode(order.trackingCode)}`,
-    'Na página, confira o fingerprint da chave da loja com o publicado no canal oficial da loja antes de pagar — é ele que confirma que o pedido é da loja de verdade.',
+    'Na página, confira o fingerprint da chave da loja com o publicado no canal oficial da loja antes de pagar, é ele que confirma que o pedido é da loja de verdade.',
     'A loja nunca pede taxa extra por Pix em outro link.',
   ].join('\n');
 }

@@ -72,7 +72,7 @@ describe('VerificadorLink', () => {
     const user = userEvent.setup();
     render(<VerificadorLink />);
     await user.click(screen.getByRole('button', { name: /Golpe real — site clonado/ }));
-    expect(await screen.findByText('É golpe — não clique')).toBeInTheDocument();
+    expect(await screen.findByText('É golpe, não clique')).toBeInTheDocument();
   });
 
   it('marca o site oficial como seguro', async () => {

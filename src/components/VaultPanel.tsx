@@ -88,7 +88,7 @@ export default function VaultPanel({ onChange }: { onChange: () => void }) {
   function doLock() {
     lockVault();
     setUnlocked(false);
-    setStatus('Cofre bloqueado — a chave privada saiu da memória.');
+    setStatus('Cofre bloqueado, a chave privada saiu da memória.');
     onChange();
   }
 
@@ -105,14 +105,14 @@ export default function VaultPanel({ onChange }: { onChange: () => void }) {
             <strong>Publique este fingerprint no canal oficial da loja</strong> (site, perfil
             oficial, nota do pedido). É ele que o cliente confere na página do link para
             confirmar que o pedido é da sua loja: a assinatura sozinha prova que os dados não
-            foram alterados, mas um golpista com chave própria também assina — só o fingerprint
+            foram alterados, mas um golpista com chave própria também assina, só o fingerprint
             publicado por você separa a sua chave da dele. O fingerprint não é segredo.
           </p>
         </div>
       ) : null}
       <p className="mt-1 text-xs leading-relaxed text-ink-soft">
         A chave privada é cifrada com a senha da loja e guardada só como texto cifrado. Sem a
-        senha, ninguém assina pedido — nem quem copiar os dados do navegador. Ao fechar a aba,
+        senha, ninguém assina pedido, nem quem copiar os dados do navegador. Ao fechar a aba,
         o cofre bloqueia sozinho.
       </p>
       {unlocked && !rotating ? (
@@ -192,7 +192,7 @@ export default function VaultPanel({ onChange }: { onChange: () => void }) {
           {!exists ? (
             <p className="text-xs text-ink-faint">
               A senha protege a chave privada da loja. Se esquecer a senha, o cofre não abre
-              mais — será preciso criar outro (e os links antigos deixam de validar).
+              mais, será preciso criar outro (e os links antigos deixam de validar).
             </p>
           ) : null}
         </form>

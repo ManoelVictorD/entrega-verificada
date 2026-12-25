@@ -109,13 +109,12 @@ export default function App() {
             <span>
               <span className="font-display block text-2xl leading-none font-bold text-seal-900">Entrega Verificada</span>
               <span className="block text-xs font-semibold tracking-wide text-ink-soft uppercase">
-                A loja prova que é ela — antes de você pagar
+                A loja prova que é ela, antes de você pagar
               </span>
             </span>
           </a>
           <p className="ml-auto hidden max-w-xs text-right text-xs leading-snug text-ink-soft md:block">
-            Página de entrega verificada por pedido: marca, CNPJ, rastreio oficial e chave Pix
-            — com assinatura conferível e fingerprint da loja para confirmar a identidade.
+            Página de entrega verificada por pedido: marca, CNPJ, rastreio oficial e chave Pix, com assinatura conferível e fingerprint da loja para confirmar a identidade.
           </p>
         </div>
         <nav className="mx-auto flex max-w-5xl flex-wrap gap-1 px-4 pb-3" aria-label="Navegação principal">
@@ -160,7 +159,7 @@ export default function App() {
       <footer className="mx-auto max-w-5xl px-4 pb-8">
         <div className="rule-double pt-4 text-xs leading-relaxed text-ink-soft">
           <p>
-            <strong className="text-ink">Entrega Verificada</strong> — tudo acontece no seu
+            <strong className="text-ink">Entrega Verificada</strong>, tudo acontece no seu
             navegador: nenhum dado sai daqui, não há conta nem servidor. O golpe clonado dos
             Correios (ESET, 07/12/2026) cobrava R$ 67,69 de “taxa” por Pix; os Correios não
             cobram taxa de entrega por Pix em link de mensagem. Em caso de dúvida, confirme

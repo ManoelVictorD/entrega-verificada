@@ -81,7 +81,7 @@ export default function Verificar({
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
           {d
-            ? 'O pedido deste link está fora do formato esperado e não pôde ser lido — alguém pode ter alterado o link. Não pague nada por este link; peça à loja o link verificado de novo, por outro canal.'
+            ? 'O pedido deste link está fora do formato esperado e não pôde ser lido, alguém pode ter alterado o link. Não pague nada por este link; peça à loja o link verificado de novo, por outro canal.'
             : `Não encontramos o pedido ${pid} neste aparelho. Links antigos só abrem onde o pedido foi criado; peça à loja um link novo, que leva o pedido assinado inteiro e abre em qualquer aparelho.`}
         </p>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
@@ -117,7 +117,7 @@ export default function Verificar({
                 Loja confirmada pelo fingerprint
               </p>
               <h1 className="font-display mt-2 text-2xl leading-tight font-bold text-seal-900">
-                Este pedido é da {order.storeName} — conferido.
+                Este pedido é da {order.storeName}: conferido.
               </h1>
               <p className="mt-1 text-sm leading-relaxed text-ink-soft">
                 A assinatura confere com os dados abaixo e o fingerprint da chave é o mesmo
@@ -133,13 +133,13 @@ export default function Verificar({
             Assinatura consistente, loja não confirmada
           </p>
           <h1 className="font-display mt-2 text-2xl leading-tight font-bold text-seal-900">
-            Os dados não foram alterados depois de assinados — mas ainda não sabemos se quem
+            Os dados não foram alterados depois de assinados, mas ainda não sabemos se quem
             assinou é a {order.storeName}.
           </h1>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">
             Qualquer pessoa pode gerar uma chave própria e assinar um pedido com o nome de
             outra loja. Para confirmar a loja, confira o fingerprint abaixo com o publicado
-            num canal oficial dela (site, perfil oficial ou nota do pedido) — sem vir deste
+            num canal oficial dela (site, perfil oficial ou nota do pedido), sem vir deste
             link. <strong>Não pague antes dessa conferência.</strong>
           </p>
           <p className="mt-3 text-sm">
@@ -178,7 +178,7 @@ export default function Verificar({
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-ink">
             A assinatura da loja <strong>não confere</strong> com os dados deste pedido. Alguém
-            pode ter alterado o valor, a chave Pix ou o rastreio — ou o link foi gerado antes
+            pode ter alterado o valor, a chave Pix ou o rastreio, ou o link foi gerado antes
             de a loja girar a chave de assinatura. <strong>Não pague nada por este link.</strong>
           </p>
           <p className="mt-2 text-sm leading-relaxed text-ink">
@@ -220,7 +220,7 @@ export default function Verificar({
       </Card>
 
       <Card>
-        <SectionTitle hint="O código é o oficial dos Correios. Confira no site oficial se quiser — o link abaixo é o rastreio oficial.">
+        <SectionTitle hint="O código é o oficial dos Correios. Confira no site oficial se quiser, o link abaixo é o rastreio oficial.">
           Rastreio
         </SectionTitle>
         <p className="text-sm">
@@ -273,7 +273,7 @@ export default function Verificar({
 
       <Card>
         <SectionTitle hint="A chave é mostrada mascarada, e só depois de a loja ser confirmada pelo fingerprint.">
-          Pagamento — chave Pix
+          Pagamento, chave Pix
         </SectionTitle>
         {identityConfirmed ? (
           <>
@@ -285,7 +285,7 @@ export default function Verificar({
             </p>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
               Pague <strong>{formatBrl(order.valueCents)}</strong> somente para esta chave.
-              A loja nunca cobra taxa extra de entrega por Pix — se alguém pedir outro valor
+              A loja nunca cobra taxa extra de entrega por Pix, se alguém pedir outro valor
               ou outra chave, é golpe.
             </p>
           </>
@@ -307,7 +307,7 @@ export default function Verificar({
         </ol>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
           Se qualquer resposta for “não”, pare e fale com a loja por outro canal. Assinatura
-          consistente sem fingerprint conferido não é prova de que o pedido é da loja — sem a
+          consistente sem fingerprint conferido não é prova de que o pedido é da loja, sem a
           confirmação, não há pagamento.
         </p>
       </Card>

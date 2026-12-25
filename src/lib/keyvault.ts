@@ -199,9 +199,9 @@ export async function unlockVault(passphrase: string): Promise<{ ok: true; pub: 
     const salt = unb64url(record.salt);
     const iv = unb64url(record.iv);
     const data = unb64url(record.data);
-    if (!salt || !iv || !data) return { ok: false, error: 'Cofre corrompido — crie um cofre novo.' };
+    if (!salt || !iv || !data) return { ok: false, error: 'Cofre corrompido, crie um cofre novo.' };
     const iterations = recordIterations(record);
-    if (iterations < 0) return { ok: false, error: 'Cofre corrompido — crie um cofre novo.' };
+    if (iterations < 0) return { ok: false, error: 'Cofre corrompido, crie um cofre novo.' };
     const cipherKey = await deriveKey(passphrase, salt, iterations);
     const plain = await subtle().decrypt({ name: 'AES-GCM', iv }, cipherKey, data);
     const privateKey = await subtle().importKey('pkcs8', plain, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
@@ -221,7 +221,7 @@ export async function unlockVault(passphrase: string): Promise<{ ok: true; pub: 
     unlockedPublic = record.pub;
     return { ok: true, pub: record.pub };
   } catch {
-    return { ok: false, error: 'Senha errada — a chave continua bloqueada.' };
+    return { ok: false, error: 'Senha errada, a chave continua bloqueada.' };
   }
 }
 

@@ -122,7 +122,7 @@ export function checkLink(rawInput: string): LinkCheckResult {
 
   // 1. Esquema: http (sem cadeado) em página que pede pagamento.
   if (url.protocol === 'http:') {
-    add(25, 'O link começa com "http://" e não "https://" — não tem cadeado.', 'Site de entrega e pagamento tem que ter cadeado. Não digite nada nele.');
+    add(25, 'O link começa com "http://" e não "https://", não tem cadeado.', 'Site de entrega e pagamento tem que ter cadeado. Não digite nada nele.');
   }
 
   // 2. Domínio oficial dos Correios.
@@ -136,13 +136,13 @@ export function checkLink(rawInput: string): LinkCheckResult {
     // Nome "correios" no endereço sem ser o oficial, ou letra trocada
     // (correlos, correios com hífen/sufixo): é a imitação do golpe.
     if (mentionsCorreios && (distance <= 3 || host.includes('correios'))) {
-      add(60, `O endereço parece com o dos Correios, mas NÃO é o oficial — é uma imitação (ex.: "${host}").`, 'Não clique e não pague nada. O site oficial é correios.com.br, sem letra trocada.');
+      add(60, `O endereço parece com o dos Correios, mas NÃO é o oficial, é uma imitação (ex.: "${host}").`, 'Não clique e não pague nada. O site oficial é correios.com.br, sem letra trocada.');
     } else if (mentionsCorreios) {
       add(20, 'O link fala de Correios/rastreio, mas o endereço não é o site oficial.', 'O rastreio verdadeiro vem na página de entrega verificada da loja, com o fingerprint conferido no canal oficial.');
     }
     // 4. Encurtador esconde o destino.
     if (SHORTENERS.has(host.replace(/^www\./, ''))) {
-      add(35, 'O link é encurtado — ele esconde para onde leva de verdade.', 'Peça à loja o link completo da página de entrega verificada, sem encurtador.');
+      add(35, 'O link é encurtado, ele esconde para onde leva de verdade.', 'Peça à loja o link completo da página de entrega verificada, sem encurtador.');
     }
     // 5. TLD suspeito.
     for (const tld of SUSPICIOUS_TLDS) {
@@ -157,13 +157,13 @@ export function checkLink(rawInput: string): LinkCheckResult {
     }
     // 7. Caracteres que escondem o destino: @, muitos subdomínios, punycode.
     if (url.username !== '' || full.includes('@')) {
-      add(30, 'O link tem "@" no meio — tudo antes dele é ignorado pelo navegador.', 'O destino real é o que vem depois do "@". Não confie no que vem antes.');
+      add(30, 'O link tem "@" no meio, tudo antes dele é ignorado pelo navegador.', 'O destino real é o que vem depois do "@". Não confie no que vem antes.');
     }
     if (host.split('.').length > 4) {
-      add(15, 'O endereço tem subdomínios demais — uma forma de imitar um site conhecido.', 'Leia o endereço da direita para a esquerda: o domínio real é o final dele.');
+      add(15, 'O endereço tem subdomínios demais, uma forma de imitar um site conhecido.', 'Leia o endereço da direita para a esquerda: o domínio real é o final dele.');
     }
     if (/^xn--/.test(host) || host.split('.').some((p) => p.startsWith('xn--'))) {
-      add(30, 'O endereço usa caracteres especiais disfarçados (punycode) — pode imitar letras de um site conhecido.', 'Não abra: copie o link e confira com a loja por outro canal.');
+      add(30, 'O endereço usa caracteres especiais disfarçados (punycode), pode imitar letras de um site conhecido.', 'Não abra: copie o link e confira com a loja por outro canal.');
     }
   }
 
@@ -180,7 +180,7 @@ export function checkLink(rawInput: string): LinkCheckResult {
 
   // 9. Valor da "taxa" do golpe conhecido (R$ 67,69) no texto colado.
   if (/67[,.]69/.test(lowerInput)) {
-    add(45, 'Aparece o valor R$ 67,69 — o valor exato da "taxa" do golpe clonado dos Correios.', 'Os Correios não cobram taxa de entrega por Pix em link de mensagem. É golpe.');
+    add(45, 'Aparece o valor R$ 67,69, o valor exato da "taxa" do golpe clonado dos Correios.', 'Os Correios não cobram taxa de entrega por Pix em link de mensagem. É golpe.');
   }
 
   // 10. Parâmetros suspeitos (redirecionamento).
