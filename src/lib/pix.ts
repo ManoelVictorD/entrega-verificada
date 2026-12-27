@@ -24,7 +24,7 @@ export function pixKeyType(key: string): PixKeyType {
     /^[1-9]\d$/.test(phoneDigits.slice(0, 2)) &&
     ((phoneDigits.length === 11 && phoneDigits[2] === '9') ||
       (phoneDigits.length === 10 && /^[2-5]$/.test(phoneDigits[2])));
-  if (isPhone && phoneDigits.length === trimmed.replace(/\D/g, '').length) {
+  if (isPhone && phoneDigits.length === onlyDigits(phone).length) {
     return 'telefone';
   }
   return 'invalida';
@@ -58,7 +58,7 @@ export function maskPixKey(key: string): string {
       return `${user.slice(0, 2)}***@${domain}`;
     }
     case 'telefone': {
-      const d = onlyDigits(trimmed);
+      const d = onlyDigits(trimmed.replace(/^\+55/, ''));
       return `(${d.slice(0, 2)}) *****${d.slice(-4)}`;
     }
     case 'aleatoria':

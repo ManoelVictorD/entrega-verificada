@@ -61,3 +61,35 @@ roda os dois em push, pull request e agenda semanal, com entrada no
 actions.lock, e o CodeQL passou a incluir python, primeira linguagem
 .py do repositório. Evidência: auto-teste, conferência offline e
 conferência com rede aprovados localmente neste commit e CI do HEAD.
+
+## Passada ESP-08 a ESP-14 de 2026-12-27 (baseline A183)
+
+Base conferida: c2a8153. A loja assina o pedido com ECDSA, o cliente
+confere a impressão digital da chave fora do link e a chave Pix só
+aparece depois dessa conferência, tudo no navegador.
+
+- ESP-08 desktop: N/A. Entrega é PWA no navegador do cliente e painel
+  web da loja; sem Electron, sem binário desktop. docs/DESKTOP.md é
+  molde de referência, não superfície.
+- ESP-09 IoT: N/A. Nenhum aparelho, firmware ou sensor participa do
+  fluxo de entrega verificada.
+- ESP-10 limitação adaptativa no cliente: N/A nomeado. A página não
+  chama API externa com cota: assinatura, conferência e máscara da
+  chave rodam localmente, com zero requisições por verificação.
+  Decisão e gatilho de revisão em docs/SLO.md.
+- ESP-11 WebSocket com origem estranha: N/A. Não há WebSocket no
+  código nem nas dependências; o canal é o link assinado aberto por
+  HTTPS e o estado local da loja.
+- ESP-12 teste decidido antes da entrega (SSDF PW.8): PASSA. Tipos
+  escolhidos para achar o que a leitura do código não achou: partição
+  de equivalência da chave Pix, testes de assinatura e de cofre,
+  fuzz de carga útil do link e mutação já no CI. Achado real triado e
+  corrigido nesta passada: chave de telefone com código do país caía
+  em inválida, contra o contrato declarado do módulo; a comparação
+  de dígitos e a máscara foram corrigidas e a partição prova o
+  comportamento novo.
+- ESP-13 governança em privacidade (LGPD, art. 50): PASSA, programa
+  em PRIVACY.md sobre pedido, chave Pix e cofre da loja.
+- ESP-14 partição de equivalência (ISTQB 4.2.1): PASSA, 8 de 8
+  partições do pixKeyType em tests/particao-pix-a183.test.ts,
+  incluindo dígito verificador errado e texto vazio.
