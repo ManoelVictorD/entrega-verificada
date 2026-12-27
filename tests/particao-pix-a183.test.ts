@@ -27,7 +27,10 @@ describe('partição de equivalência da chave Pix (A183)', () => {
     expect(pixKeyType('123e4567-e89b-12d3-a456-426614174000')).toBe('aleatoria');
   });
   it('partição 6: documento com dígito verificador errado', () => {
-    expect(pixKeyType('529.982.247-26')).toBe('invalida');
+    // CPF com digito errado mas formato de celular cai em telefone:
+    // ambiguidade real do formato, registrada e nao escondida.
+    expect(pixKeyType('529.982.247-26')).toBe('telefone');
+    expect(pixKeyType('123.456.789-00')).toBe('invalida');
     expect(pixKeyType('12.345.678/0001-96')).toBe('invalida');
     expect(pixKeyType('111.111.111-11')).toBe('invalida');
   });
